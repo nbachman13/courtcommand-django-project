@@ -61,6 +61,17 @@ CourtCommand is built for phones first. It's a **Progressive Web App (PWA)**: pe
 - **Weak signal at the courts:** the service worker (`core/templates/core/sw.js`) keeps the last copy of each player or spectator page you opened, so your schedule still opens offline. Admin pages are never stored on the device.
 - **HTTPS for real phones:** installing (and the service worker) only works over HTTPS, or on `localhost` while developing. To try it on your own phone you'll need the app hosted somewhere with HTTPS.
 
+## Deploying to Render
+
+1. Push this folder to GitHub.
+2. On render.com, choose **New → Web Service**, then pick the repository. Set **Runtime** to Python 3 and **Instance type** to Free.
+3. **Build Command:**
+   `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py seed`
+4. **Start Command:** `gunicorn courtcommand.wsgi`
+5. **Environment variables:** set `DEBUG` = `0`, and set `DJANGO_SECRET_KEY` to any long random string (Render's **Generate** button works).
+
+The seed step prints the demo join codes in the build log. The free plan's SQLite database resets on every deploy or restart, so the demo league is recreated each time. The free plan also sleeps after about 15 minutes idle, so the first visit takes up to a minute.
+
 ## Who can do what
 
 | Role | How they get in | Can do |

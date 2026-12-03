@@ -24,9 +24,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or 'django-insecure-zn$8=fij$!25y2!m1ob-*12#3*clcea5p+%39+tngjf@b9ubd('
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DEBUG", "1") == "1"  # Render sets DEBUG=0
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", ".onrender.com"]
+CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 # Application definition
@@ -43,6 +45,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves CSS/JS/icons on Render
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -140,3 +143,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Installable web app (PWA): home-screen install, install hint, offline service worker.
 # Off for now — the site works as a normal website in any browser. Set to True to turn it back on.
 PWA_ENABLED = False
+
+# Render: `python manage.py collectstatic` gathers static files here and WhiteNoise serves them.
+STATIC_ROOT = BASE_DIR / "staticfiles"
