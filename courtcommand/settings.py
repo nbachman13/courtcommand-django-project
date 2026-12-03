@@ -146,3 +146,19 @@ PWA_ENABLED = False
 
 # Render: `python manage.py collectstatic` gathers static files here and WhiteNoise serves them.
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# --- Production (Render sets DEBUG=0) ---
+if not DEBUG:
+    # Only send login/CSRF cookies over https (Render serves everything over https).
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+# Print errors to the console so they show up in Render's "Logs" tab
+# (with DEBUG off, Django otherwise stays silent about crashes).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO" if DEBUG else "WARNING", "propagate": False}},
+}
