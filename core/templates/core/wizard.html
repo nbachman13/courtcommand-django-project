@@ -1,0 +1,287 @@
+{% extends "core/base.html" %}{% load cc %}
+{% block title %}New event · CourtCommand{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl px-5 pb-32 pt-8 sm:pt-12" x-data="wizard()" x-init="init()">
+
+  {# Progress: one quiet line, not a row of chips. #}
+  <div class="mb-10">
+    <div class="flex items-center justify-between text-[13px] muted">
+      <span x-text="'Step ' + (step + 1) + ' of ' + steps.length"></span>
+      <span x-text="steps[step]"></span>
+    </div>
+    <div class="mt-2 h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" :aria-valuenow="step + 1" aria-valuemin="1" :aria-valuemax="steps.length">
+      <div class="h-full rounded-full bg-primary transition-all duration-500" :style="'width:' + ((step + 1) / steps.length * 100) + '%'"></div>
+    </div>
+  </div>
+
+  {# One clear question per step. #}
+  <header class="mb-8 text-center">
+    <h1 class="text-[32px] font-semibold leading-tight tracking-tighter sm:text-[40px]" x-text="titles[step]"></h1>
+  </header>
+
+  <form method="post" id="wizard-form" @submit="payload = JSON.stringify(ev)" @keydown.enter="if (step < 6 && $event.target.tagName !== 'TEXTAREA') $event.preventDefault()">{% csrf_token %}
+    <input type="hidden" name="payload" :value="payload">
+
+    {# 1 · Format #}
+    <section x-show="step === 0" class="space-y-6">
+      <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Event type">
+        <template x-for="opt in [{v: 'LEAGUE', t: 'League'}, {v: 'TOURNAMENT', t: 'Tournament'}]" :key="opt.v">
+          <button type="button" role="radio" :aria-checked="ev.format === opt.v" @click="setFormat(opt.v)"
+                  class="relative rounded-3xl p-6 text-left ring-2 transition"
+                  :class="ev.format === opt.v ? 'bg-primary/5 ring-primary' : 'bg-slate-50 ring-transparent hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800'">
+            <span class="absolute right-5 top-5 grid h-6 w-6 place-items-center rounded-full text-white transition" :class="ev.format === opt.v ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'">{% icon "check" "h-3.5 w-3.5" %}</span>
+            <span class="block text-[21px] font-semibold tracking-tighter" x-text="opt.t"></span>
+          </button>
+        </template>
+      </div>
+      <div class="group-list">
+        <label class="row" for="ev-name"><span class="row-label shrink-0">Name</span><input id="ev-name" class="input-inline w-full max-w-xs" x-model="ev.name" :placeholder="ev.format === 'LEAGUE' ? 'Fall Pickleball League' : 'Spring Shootout'" autofocus></label>
+        <label class="row" for="ev-venue"><span class="row-label shrink-0">Venue</span><input id="ev-venue" class="input-inline w-full max-w-xs" x-model="ev.venue"></label>
+      </div>
+    </section>
+
+    {# 2 · Courts & time #}
+    <section x-show="step === 1" x-cloak class="space-y-6">
+      <div>
+        <p class="group-title">When</p>
+        <div class="group-list">
+          <label class="row" for="date"><span class="row-label" x-text="ev.format === 'LEAGUE' ? 'First night' : 'Date'"></span><input id="date" class="input-inline w-40" type="date" x-model="ev.start_date"></label>
+          <label class="row" for="weeks" x-show="ev.format === 'LEAGUE'"><span><span class="row-label">Weeks</span><span class="row-help" x-text="'Every ' + weekday()"></span></span><input id="weeks" class="input-inline" type="number" min="1" max="52" x-model.number="ev.weeks"></label>
+          <label class="row" for="start"><span class="row-label">Starts</span><input id="start" class="input-inline w-32" type="time" x-model="ev.start_time"></label>
+          <label class="row" for="end"><span class="row-label">Ends</span><input id="end" class="input-inline w-32" type="time" x-model="ev.end_time"></label>
+        </div>
+      </div>
+      <div>
+        <p class="group-title">Courts &amp; games</p>
+        <div class="group-list">
+          <label class="row" for="courts"><span class="row-label">Courts</span><input id="courts" class="input-inline" type="number" min="1" max="64" x-model.number="ev.court_count" @input="autoCourts()"></label>
+          <label class="row" for="gm"><span class="row-label">Game length <span class="muted">(min)</span></span><input id="gm" class="input-inline" type="number" min="5" max="180" x-model.number="ev.game_minutes"></label>
+          <label class="row" for="buf"><span class="row-label">Break between games <span class="muted">(min)</span></span><input id="buf" class="input-inline" type="number" min="0" max="60" x-model.number="ev.buffer_minutes"></label>
+        </div>
+      </div>
+      <div>
+        <p class="group-title">Scoring</p>
+        <div class="group-list">
+          <label class="row" for="ptw"><span class="row-label">Games to</span><select id="ptw" class="input-inline w-20 cursor-pointer" x-model.number="ev.points_to_win"><option value="11">11</option><option value="15">15</option><option value="21">21</option></select></label>
+          <label class="row cursor-pointer"><span class="row-label">Win by 2</span><span class="toggle"><input type="checkbox" class="peer sr-only" x-model="ev.win_by_2"><span class="toggle-track"></span></span></label>
+          <label class="row cursor-pointer"><span class="row-label">Players enter scores</span><span class="toggle"><input type="checkbox" class="peer sr-only" x-model="ev.players_can_score"><span class="toggle-track"></span></span></label>
+        </div>
+      </div>
+    </section>
+
+    {# 3 · Levels #}
+    <section x-show="step === 2" x-cloak class="space-y-4">
+      <div class="group-list">
+        <template x-for="(l, i) in ev.levels" :key="l.key">
+          <div class="row">
+            <label class="sr-only" :for="'lvl-' + l.key">Level name</label>
+            <input class="input-inline w-full text-left text-[17px] text-slate-900 dark:text-white" :class="!l.enabled && 'opacity-40'" :id="'lvl-' + l.key" x-model="l.name">
+            <button type="button" class="text-[13px] muted hover:text-[#ff3b30]" x-show="i >= 3" @click="ev.levels.splice(i, 1); autoCourts()">Remove</button>
+            <label class="toggle"><input type="checkbox" class="peer sr-only" x-model="l.enabled" @change="autoCourts()" :aria-label="'Include ' + l.name"><span class="toggle-track"></span></label>
+          </div>
+        </template>
+      </div>
+      <button type="button" class="link text-[15px]" @click="ev.levels.push({key: key(), name: 'New level', enabled: true, divisions: [newDivision('MIXED')]}); autoCourts()">Add a level</button>
+    </section>
+
+    {# 4 · Divisions #}
+    <section x-show="step === 3" x-cloak class="space-y-10">
+      <template x-for="l in ev.levels.filter(l => l.enabled)" :key="l.key">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-3" x-data="{adding: false}">
+            <h2 class="text-[24px] font-semibold tracking-tighter" x-text="l.name"></h2>
+            <button type="button" class="link text-[15px]" x-show="!adding" @click="adding = true">Add division</button>
+            <div class="flex flex-wrap justify-end gap-1.5" x-show="adding" x-cloak>
+              <template x-for="t in ['MIXED','MENS','WOMENS','SCRAMBLE']"><button type="button" class="btn btn-outline btn-sm" @click="l.divisions.push(newDivision(t)); autoCourts(); adding = false" x-text="typeLabel[t]"></button></template>
+            </div>
+          </div>
+          <p x-show="!l.divisions.length" class="rounded-3xl bg-slate-50 p-8 text-center text-[15px] muted dark:bg-slate-900">No divisions yet.</p>
+          <template x-for="(d, di) in l.divisions" :key="d.key">
+            <div class="card space-y-5 p-6" x-data="{more: false}">
+              <div class="flex items-start gap-3">
+                <span class="mt-2.5 h-3 w-3 shrink-0 rounded-full" :class="'bg-' + d.settings.color + '-500'" aria-hidden="true"></span>
+                <div class="min-w-0 flex-1">
+                  <label class="sr-only" :for="'dn-' + d.key">Division name</label>
+                  <input class="w-full rounded-lg bg-transparent px-1 text-[21px] font-semibold tracking-tighter focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:bg-slate-800" :id="'dn-' + d.key" x-model="d.name">
+                  <p class="px-1 text-[13px] muted" x-show="d.name !== typeLabel[d.type] || d.type === 'SCRAMBLE'" x-text="(d.name !== typeLabel[d.type] ? typeLabel[d.type] : '') + (d.type === 'SCRAMBLE' ? (d.name !== typeLabel[d.type] ? ' · ' : '') + 'Rotating partners' : '')"></p>
+                </div>
+              </div>
+
+              <div x-html="summaries[d.key] || '<p class=&quot;text-center text-[13px] muted&quot;>Calculating…</p>'"></div>
+
+              <div class="space-y-4">
+                <div class="seg w-full" x-show="d.type !== 'SCRAMBLE'" role="radiogroup" aria-label="Schedule mode">
+                  <button type="button" role="radio" :aria-checked="d.settings.schedule_mode === 'ROUND_ROBIN'" @click="d.settings.schedule_mode = 'ROUND_ROBIN'" class="seg-item flex-1 justify-center" :class="d.settings.schedule_mode === 'ROUND_ROBIN' && 'seg-on'" x-text="'Play each ' + unit(d)"></button>
+                  <button type="button" role="radio" :aria-checked="d.settings.schedule_mode === 'TOTAL_GAMES'" @click="d.settings.schedule_mode = 'TOTAL_GAMES'" class="seg-item flex-1 justify-center" :class="d.settings.schedule_mode === 'TOTAL_GAMES' && 'seg-on'" x-text="'Games per ' + unit(d)"></button>
+                </div>
+                <div class="group-list bg-white dark:bg-slate-800">
+                  <label class="row" :for="'et-' + d.key"><span><span class="row-label" x-text="unit(d) === 'team' ? 'Teams' : 'Players'"></span></span><input class="input-inline" :id="'et-' + d.key" type="number" min="0" max="64" x-model.number="d.settings.expected_teams"></label>
+                  <label class="row" :for="'gve-' + d.key" x-show="d.type !== 'SCRAMBLE' && d.settings.schedule_mode === 'ROUND_ROBIN'"><span class="row-label">Times each pair meets</span><input class="input-inline" :id="'gve-' + d.key" type="number" min="1" max="10" x-model.number="d.settings.games_vs_each"></label>
+                  <label class="row" :for="'gpt-' + d.key" x-show="d.type === 'SCRAMBLE' || d.settings.schedule_mode === 'TOTAL_GAMES'"><span><span class="row-label" x-text="'Games per ' + unit(d)"></span><span class="row-help" x-show="ev.format === 'LEAGUE'" x-text="'≈ ' + (d.settings.games_per_team / Math.max(1, ev.weeks)).toFixed(1) + ' a night'"></span></span><input class="input-inline" :id="'gpt-' + d.key" type="number" min="1" max="200" x-model.number="d.settings.games_per_team"></label>
+                  <label class="row" :for="'max-' + d.key"><span><span class="row-label">Max games</span></span><input class="input-inline" :id="'max-' + d.key" type="number" min="0" :placeholder="calc[d.key] ?? ''" :value="d.settings.max_games ?? ''" @input="d.settings.max_games = $event.target.value === '' ? null : Number($event.target.value)"></label>
+                </div>
+              </div>
+
+              <div>
+                <button type="button" class="link flex items-center gap-1 text-[15px]" @click="more = !more" :aria-expanded="more">
+                  <span x-text="more ? 'Fewer options' : 'More options'"></span>
+                  <svg class="h-3.5 w-3.5 transition-transform" :class="more && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div x-show="more" x-cloak x-transition.opacity class="mt-4 space-y-5">
+                  <div class="group-list bg-white dark:bg-slate-800">
+                    <label class="row" :for="'fmt-' + d.key" x-show="d.type !== 'SCRAMBLE'"><span class="row-label">Format</span><select class="input-inline w-32 cursor-pointer" :id="'fmt-' + d.key" x-model="d.settings.format"><option value="DOUBLES">Doubles</option><option value="SINGLES">Singles</option></select></label>
+                    <label class="row" :for="'bs-' + d.key"><span class="row-label">Starts</span><input class="input-inline w-32" :id="'bs-' + d.key" type="time" :value="d.settings.start_time || ev.start_time" @input="d.settings.start_time = $event.target.value"></label>
+                    <label class="row" :for="'be-' + d.key"><span class="row-label">Ends</span><input class="input-inline w-32" :id="'be-' + d.key" type="time" :value="d.settings.end_time || ev.end_time" @input="d.settings.end_time = $event.target.value"></label>
+                  </div>
+                  <div>
+                    <div class="mb-2 flex items-center justify-between text-[15px]"><span>Courts <span class="muted" x-text="d.courts_auto ? '— shared out automatically' : '— custom'"></span></span>
+                      <button type="button" x-show="!d.courts_auto" class="link text-[13px]" @click="d.courts_auto = true; autoCourts()">Reset</button></div>
+                    <div class="flex flex-wrap gap-2">
+                      <template x-for="n in Array.from({length: ev.court_count}, (_, i) => i + 1)" :key="n">
+                        <button type="button" :aria-pressed="d.settings.court_numbers.includes(n)" @click="toggleCourt(d, n)" :aria-label="'Court ' + n"
+                                class="grid h-11 w-11 place-items-center rounded-full text-[15px] font-medium transition"
+                                :class="d.settings.court_numbers.includes(n) ? 'bg-primary text-white' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300'" x-text="n"></button>
+                      </template>
+                    </div>
+                  </div>
+                  <button type="button" class="link text-[15px] text-[#ff3b30]" @click="l.divisions.splice(di, 1); autoCourts()">Remove division</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </section>
+
+    {# 5 · Players #}
+    <section x-show="step === 4" x-cloak class="space-y-4">
+      <template x-for="l in ev.levels.filter(l => l.enabled)" :key="l.key">
+        <div class="space-y-3">
+          <template x-for="d in l.divisions" :key="d.key">
+            <div class="card p-5" x-data="{open: false}">
+              <button type="button" class="flex w-full items-center justify-between gap-3 text-left" @click="open = !open" :aria-expanded="open">
+                <span class="flex items-center gap-3"><span class="h-2.5 w-2.5 rounded-full" :class="'bg-' + d.settings.color + '-500'"></span>
+                  <span><span class="block text-[17px] font-semibold tracking-tighter" x-text="l.name + ' ' + d.name"></span><span class="block text-[13px] muted" x-text="rosterNote(d)"></span></span></span>
+                <span class="link text-[15px]" x-text="open ? 'Done' : (d.players_text.trim() ? 'Edit' : 'Add players')"></span>
+              </button>
+              <div x-show="open" x-cloak x-transition.opacity class="mt-4 space-y-3">
+                <label class="sr-only" :for="'roster-' + d.key">Roster</label>
+                <textarea class="textarea" :id="'roster-' + d.key" x-model="d.players_text" placeholder="Maria Garcia, F, maria@email.com&#10;James Patel, M"></textarea>
+                <div class="group-list bg-white dark:bg-slate-800" x-show="unit(d) === 'team'">
+                  <label class="row" :for="'pair-' + d.key"><span><span class="row-label">Make teams</span></span>
+                    <select class="input-inline w-44 cursor-pointer" :id="'pair-' + d.key" x-model="d.pairing"><option value="BALANCED">Balanced by skill</option><option value="RANDOM">Random</option><option value="NONE">I'll pair them</option></select></label>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </section>
+
+    {# 6 · Preview #}
+    <section x-show="step === 5" x-cloak><div x-html="full || '<p class=&quot;text-center text-[15px] muted&quot;>Building your preview…</p>'"></div></section>
+
+    {# 7 · Publish #}
+    <section x-show="step === 6" x-cloak class="space-y-6">
+      <div class="group-list">
+        <div class="row"><span class="row-label">Event</span><span class="text-right muted" x-text="ev.name"></span></div>
+        <div class="row"><span class="row-label">Where</span><span class="text-right muted" x-text="ev.venue + ' · ' + ev.court_count + ' courts'"></span></div>
+        <div class="row"><span class="row-label">When</span><span class="text-right muted" x-text="(ev.format === 'LEAGUE' ? ev.weeks + ' weeks of ' + weekday() + 's' : ev.start_date) + ' · ' + ev.start_time + '–' + ev.end_time"></span></div>
+        <div class="row"><span class="row-label">Schedule</span><span class="text-right muted" x-text="divisionCount() + ' divisions · ' + total + ' games'"></span></div>
+      </div>
+      <div class="flex flex-col items-center gap-3">
+        <button class="btn btn-primary btn-lg w-full max-w-xs" @click="ev.publish = true; busy = true" :disabled="busy" x-text="busy ? 'Building schedules…' : 'Publish'"></button>
+        <button class="link text-[15px]" @click="ev.publish = false">Save as draft</button>
+      </div>
+    </section>
+  </form>
+
+  <div x-show="step < 6" class="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-black/70">
+    <div class="mx-auto flex max-w-2xl items-center justify-between gap-3 px-5 py-3">
+      <button type="button" class="link text-[17px] disabled:invisible" @click="step = Math.max(0, step - 1)" :disabled="step === 0">‹ Back</button>
+      <button type="button" class="btn btn-primary min-w-[8rem]" @click="step++; window.scrollTo({top: 0, behavior: 'smooth'})" :disabled="!canNext()" x-text="step === 4 ? 'Preview' : 'Continue'"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function wizard() {
+    const COLORS = {{ colors|safe }};
+    let seq = 0, colorSeq = 0;
+    const key = () => "k" + (++seq);
+    const typeLabel = { MENS: "Men's", WOMENS: "Women's", MIXED: "Mixed", SCRAMBLE: "Scramble" };
+    function newDivision(type) {
+      return {
+        key: key(), name: typeLabel[type], type, courts_auto: true, players_text: "", pairing: "BALANCED",
+        settings: { format: "DOUBLES", schedule_mode: type === "SCRAMBLE" ? "TOTAL_GAMES" : "ROUND_ROBIN", games_vs_each: 1, games_per_team: 4,
+          max_games: null, court_numbers: [], start_time: null, end_time: null, expected_teams: type === "SCRAMBLE" ? 8 : 6, color: COLORS[colorSeq++ % COLORS.length] },
+      };
+    }
+    const initial = {{ initial|safe }};
+    return {
+      steps: ["Format", "Courts & time", "Levels", "Divisions", "Players", "Preview", "Publish"],
+      titles: ["What are you running?", "When and where?", "Which levels?", "Set up divisions.", "Add players.", "Here's your schedule.", "Ready to publish."],
+      step: 0, busy: false, payload: "", summaries: {}, calc: {}, full: "", total: 0, typeLabel, key, newDivision,
+      ev: initial || {
+        name: "", venue: "Waco Regional Tennis Center", court_count: 8, format: "LEAGUE", start_date: "{{ today }}", start_time: "18:00", end_time: "21:00",
+        game_minutes: 30, buffer_minutes: 0, weeks: 6, points_to_win: 11, win_by_2: true, players_can_score: false, publish: true,
+        levels: ["Beginner", "Intermediate", "Advanced"].map((name) => ({ key: key(), name, enabled: true, divisions: [newDivision("MIXED")] })),
+      },
+      init() {
+        this.autoCourts();
+        let timer = null;
+        this.$watch("ev", () => { clearTimeout(timer); timer = setTimeout(() => this.refresh(), 300); }, { deep: true });
+        this.refresh();
+      },
+      async refresh() {
+        try {
+          const res = await fetch("{% url 'wizard_preview' %}", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": ccCsrf() }, body: JSON.stringify(this.ev) });
+          const data = await res.json();
+          const s = {}, c = {};
+          for (const [k, v] of Object.entries(data.divisions)) { s[k] = v.html; c[k] = v.calculated; }
+          this.summaries = s; this.calc = c; this.full = data.full; this.total = data.total;
+        } catch (e) { /* preview is best-effort */ }
+      },
+      setFormat(f) {
+        Object.assign(this.ev, f === "TOURNAMENT"
+          ? { format: f, start_time: "09:00", end_time: "17:00", game_minutes: 20, buffer_minutes: 5 }
+          : { format: f, start_time: "18:00", end_time: "21:00", game_minutes: 30, buffer_minutes: 0 });
+      },
+      unit(d) { return d.type !== "SCRAMBLE" && d.settings.format === "DOUBLES" ? "team" : "player"; },
+      weekday() { const d = new Date(this.ev.start_date + "T12:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { weekday: "long" }); },
+      divisionCount() { return this.ev.levels.filter((l) => l.enabled).reduce((n, l) => n + l.divisions.length, 0); },
+      canNext() {
+        const e = this.ev;
+        return [e.name.trim().length >= 2, e.court_count > 0 && e.end_time > e.start_time, e.levels.some((l) => l.enabled), this.divisionCount() > 0, true, true, true][this.step];
+      },
+      rosterNote(d) {
+        const lines = d.players_text.split("\n").filter((l) => l.trim());
+        if (!lines.length) return `No roster yet · ${d.settings.expected_teams} placeholder ${this.unit(d)}s`;
+        return `${lines.length} players${this.unit(d) === "team" ? " · about " + Math.floor(lines.length / 2) + " teams" : ""}`;
+      },
+      toggleCourt(d, n) {
+        d.courts_auto = false;
+        const i = d.settings.court_numbers.indexOf(n);
+        if (i >= 0) d.settings.court_numbers.splice(i, 1); else d.settings.court_numbers.push(n);
+        d.settings.court_numbers.sort((a, b) => a - b);
+        this.autoCourts();
+      },
+      // Splits the courts between divisions the admin hasn't customised.
+      autoCourts() {
+        const all = this.ev.levels.filter((l) => l.enabled).flatMap((l) => l.divisions);
+        for (const d of all) d.settings.court_numbers = d.settings.court_numbers.filter((n) => n <= this.ev.court_count);
+        const taken = new Set(all.filter((d) => !d.courts_auto).flatMap((d) => d.settings.court_numbers));
+        const free = Array.from({ length: this.ev.court_count }, (_, i) => i + 1).filter((n) => !taken.has(n));
+        const auto = all.filter((d) => d.courts_auto);
+        if (!auto.length || !free.length) return;
+        const per = Math.max(1, Math.floor(free.length / auto.length));
+        let extra = free.length >= auto.length ? free.length - per * auto.length : 0, idx = 0;
+        for (const d of auto) {
+          const n = per + (extra > 0 ? 1 : 0); if (extra > 0) extra--;
+          d.settings.court_numbers = Array.from({ length: n }, (_, i) => free[(idx + i) % free.length]); idx += n;
+        }
+      },
+    };
+  }
+</script>
+{% endblock %}

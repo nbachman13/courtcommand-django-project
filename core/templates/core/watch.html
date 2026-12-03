@@ -1,0 +1,64 @@
+{% extends "core/base.html" %}{% load cc %}
+{% block title %}{{ ev.event.name }} · Live{% endblock %}
+{% block body_class %}has-tabbar{% endblock %}
+{% block tabbar %}{% tabbar tab_items tab %}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-7xl space-y-5 px-4 py-5">
+  <div>
+    <p class="text-sm muted">{{ ev.event.venue }}{% if session %} · {{ session.date|date:"D, M j" }}{% endif %}{% if ev.event.is_league %} · Week {{ cw }} of {{ ev.event.weeks }}{% endif %}</p>
+    <h1 class="title">{{ ev.event.name }}</h1>
+  </div>
+  <nav class="seg hidden md:inline-flex" aria-label="Sections">
+    <a href="?tab=live" class="seg-item {% if tab == 'live' %}seg-on{% endif %}">Live</a>
+    <a href="?tab=schedule" class="seg-item {% if tab == 'schedule' %}seg-on{% endif %}">Schedule</a>
+    <a href="?tab=standings" class="seg-item {% if tab == 'standings' %}seg-on{% endif %}">Standings</a>
+    <a href="?tab=streaks" class="seg-item {% if tab == 'streaks' %}seg-on{% endif %}">Streaks</a>
+  </nav>
+
+  <div id="live" {% if request.headers|get:"HX-Request" %}data-polled{% endif %} hx-get="{{ request.get_full_path }}" hx-trigger="every 10s [document.visibilityState === 'visible']" hx-select="#live" hx-swap="outerHTML">
+  {% if tab == "live" %}
+    <section aria-label="Now playing" class="space-y-5">
+      <h2 class="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[#ff3b30]">{% icon "radio" %} Now playing</h2>
+      {% if not live %}<p class="rounded-3xl bg-slate-50 p-8 text-center text-[15px] muted dark:bg-slate-900">No games on court right now.</p>
+      {% else %}
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 cc-stagger">
+        {% for m in live %}{% with d=divs|get:m.division_id %}
+        <div class="card p-5">
+          <div class="text-2xl font-semibold">Court {{ m.court_number }}</div>
+          <div class="mt-0.5 flex items-center gap-1.5 text-[13px] muted"><span class="h-2 w-2 rounded-full {{ d.color.dot }}"></span>{{ d.full_name }}</div>
+          <div class="mt-2 text-sm font-semibold">{{ m.label_a }}</div><div class="text-xs muted">vs</div><div class="text-sm font-semibold">{{ m.label_b }}</div>
+        </div>
+        {% endwith %}{% endfor %}
+      </div>
+      {% endif %}
+      {% if up_next %}
+      <div>
+        <h2 class="mb-2 text-sm font-bold uppercase tracking-wide muted">Up next · {{ up_next_time|fmt_time }}</h2>
+        <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {% for m in up_next %}{% with d=divs|get:m.division_id %}
+          <li class="card flex items-center gap-3 p-3 text-sm"><span class="h-2.5 w-2.5 shrink-0 rounded-full {{ d.color.dot }}"></span><span class="font-bold">Ct {{ m.court_number }}</span><span class="min-w-0 truncate">{{ m.label_a }} vs {{ m.label_b }}</span></li>
+          {% endwith %}{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+  {% elif tab == "schedule" %}
+    <div class="space-y-3">
+      {% if ev.sessions|length > 1 %}
+      <form method="get"><input type="hidden" name="tab" value="schedule"><label for="bweek" class="mb-1 block text-xs font-semibold muted">Week</label>
+        <select id="bweek" name="bweek" class="input w-48" onchange="this.form.submit()">{% for s in ev.sessions %}<option value="{{ s.number }}" {% if s.number == bweek %}selected{% endif %}>Week {{ s.number }} · {{ s.date|date:"M j" }}</option>{% endfor %}</select></form>
+      {% endif %}
+      <div class="hidden md:block">{% include "core/partials/legend.html" with divisions=ev.divisions %}</div>
+      {% include "core/partials/court_board.html" with editable=False %}
+    </div>
+  {% elif tab == "standings" %}
+    {% include "core/partials/standings_panel.html" %}
+  {% else %}
+    {% if not all_stats.hot %}<p class="text-sm muted">No one is on a 3+ win streak yet.</p>{% else %}
+    <ul class="card divide-y divide-slate-200 dark:divide-slate-800 cc-stagger">
+      {% for h in all_stats.hot|slice:":10" %}<li class="flex items-center justify-between gap-2 px-4 py-3"><div><div class="font-semibold">{{ h.name }}</div><div class="text-xs muted">{{ h.division }}</div></div><span class="badge bg-orange-100 text-sm font-bold text-orange-700 dark:bg-orange-950 dark:text-orange-300"><span class="cc-flame">🔥</span> {{ h.count }}</span></li>{% endfor %}
+    </ul>{% endif %}
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

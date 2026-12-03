@@ -1,0 +1,15 @@
+{% load cc %}<nav x-data class="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-black/5 bg-white/85 backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-black/75 md:hidden" aria-label="Sections">
+  <ul class="mx-auto grid max-w-lg" style="grid-template-columns: repeat({{ items|length }}, minmax(0, 1fr));">
+    {% for key, label, icon_name, href in items %}
+    <li>
+      {% if href == "#more" %}
+      <button type="button" @click="$dispatch('open-more')" class="flex h-[3.25rem] w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium {% if key == active %}text-primary{% else %}text-slate-500 dark:text-slate-400{% endif %}" {% if key == active %}aria-current="page"{% endif %}>
+        {% icon icon_name "h-6 w-6" %}<span>{{ label }}</span></button>
+      {% else %}
+      <a href="{{ href }}" class="flex h-[3.25rem] flex-col items-center justify-center gap-0.5 text-[10px] font-medium {% if key == active %}text-primary{% else %}text-slate-500 dark:text-slate-400{% endif %}" {% if key == active %}aria-current="page"{% endif %}>
+        {% icon icon_name "h-6 w-6" %}<span>{{ label }}</span></a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</nav>

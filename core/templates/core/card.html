@@ -1,0 +1,10 @@
+{% extends "core/base.html" %}
+{% block title %}{{ p.name }} · Pickleball stats{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md px-4 py-10">
+  {% with sub=p.division.level.name|add:" "|add:p.division.name|add:" · "|add:p.event.name %}
+  {% include "core/partials/player_card.html" with name=p.name initials=p.initials subtitle=sub share_path=request.path %}
+  {% endwith %}
+  <p class="mt-6 text-center text-sm muted">Powered by <a href="/" class="font-semibold text-primary">CourtCommand</a></p>
+</div>
+{% endblock %}

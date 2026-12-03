@@ -1,0 +1,18 @@
+{% load cc %}{% if p %}{% with s=p.res.summary %}
+<div class="space-y-3">
+  <div class="grid grid-cols-4 gap-2 text-center">
+    <div><div class="stat-num">{{ s.target_games }}</div><div class="stat-label">games</div></div>
+    <div><div class="stat-num">{% if s.games_min == s.games_max %}{{ s.games_min }}{% else %}{{ s.games_min }}–{{ s.games_max }}{% endif %}</div><div class="stat-label">per {{ p.unit }}</div></div>
+    <div><div class="stat-num">{{ s.rounds }}</div><div class="stat-label">rounds</div></div>
+    <div><div class="stat-num {% if not s.fits %}text-[#c93400] dark:text-[#ff9f0a]{% endif %}">{{ s.finish_minutes|fmt_time }}</div><div class="stat-label">{% if s.fits %}finish{% else %}finish · runs late{% endif %}</div></div>
+  </div>
+  {% if p.tradeoff or p.res.warnings %}
+  <div class="callout-warn">{% icon "alert" "mt-0.5 h-4 w-4" %}
+    <div class="space-y-1">
+      {% if p.tradeoff %}<p class="font-medium">{{ p.tradeoff }}</p>{% endif %}
+      {% for w in p.res.warnings %}{% if "override" not in w %}<p>{{ w }}</p>{% endif %}{% endfor %}
+      {% if p.res.suggestions %}<p class="opacity-80">Try: {{ p.res.suggestions|join:" " }}</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>{% endwith %}{% endif %}

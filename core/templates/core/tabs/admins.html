@@ -1,0 +1,23 @@
+{% load cc %}
+<div class="grid gap-4 lg:grid-cols-[2fr_1fr]">
+  <div class="card p-5">
+    <h2 class="text-lg font-bold">Who can manage this event</h2>
+    <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+      {% for a in ev.admins %}
+      <li class="flex items-center justify-between gap-2 py-3">
+        <div><div class="font-semibold">{% if a.user %}{{ a.user.get_full_name|default:a.email }}{% else %}{{ a.email }}{% endif %}</div>
+          <div class="text-xs muted">{{ a.email }}{% if not a.user %} · invite pending{% endif %}</div></div>
+        {% if a.role == "OWNER" %}<span class="badge badge-secondary">{% icon "crown" "h-3 w-3" %} Creator</span>
+        {% else %}<form method="post" action="{% url 'admin_remove' a.id %}" data-confirm="Remove {{ a.email }}?|They'll lose access to this event immediately. You can invite them again any time.|Remove|danger">{% csrf_token %}<button class="btn btn-ghost btn-sm">Remove</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="card p-5">
+    <h2 class="text-lg font-bold">Invite a co-admin</h2>
+    <form method="post" action="{% url 'admin_add' e.id %}" class="mt-3 flex flex-col gap-2">{% csrf_token %}
+      <label for="invite" class="sr-only">Email</label><input id="invite" name="email" type="email" class="input" placeholder="name@email.com" required>
+      <button class="btn btn-primary">{% icon "mail" %} Add co-admin</button>
+    </form>
+  </div>
+</div>

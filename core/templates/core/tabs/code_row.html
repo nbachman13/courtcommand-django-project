@@ -1,0 +1,7 @@
+{% load cc %}<li class="card flex flex-wrap items-center gap-3 p-4">
+  <div class="min-w-[10rem] flex-1"><div class="text-sm font-semibold">{{ label }}</div><div class="font-mono text-lg font-bold tracking-wider {% if not c.active %}line-through muted{% endif %}">{{ c.code }}</div></div>
+  <button type="button" class="btn btn-outline btn-sm" onclick="ccShare('/{{ path }}/{{ c.code }}/', '{{ label|escapejs }}')">{% icon "copy" %} Copy link</button>
+  <form method="post" action="{% url 'code_action' c.id 'regenerate' %}" data-confirm="New code for {{ label }}?|The old code stops working right away. Anyone already joined stays joined.|Regenerate">{% csrf_token %}<button class="btn btn-ghost btn-sm">{% icon "refresh" %} New code</button></form>
+  <form method="post" action="{% url 'code_action' c.id c.active|yesno:'disable,enable' %}">{% csrf_token %}
+    <button class="btn btn-sm {% if c.active %}btn-outline{% else %}btn-primary{% endif %}" aria-label="{% if c.active %}Disable{% else %}Enable{% endif %} {{ label }} code">{% if c.active %}On · turn off{% else %}Off · turn on{% endif %}</button></form>
+</li>

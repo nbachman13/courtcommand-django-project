@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-4 px-4 py-5">
+  <div><p class="text-sm muted">{{ ev.event.name }}</p><h1 class="text-2xl font-semibold tracking-tight">{{ div.full_name }}</h1></div>
+  {% if roster %}
+  <div class="card p-5">
+    <h2 class="text-base font-bold">Already on the roster?</h2>
+    <form method="post" action="{% url 'join' code %}" class="mt-3 flex gap-2">{% csrf_token %}
+      <label for="claim" class="sr-only">Your name</label>
+      <select id="claim" name="claim" class="input" required><option value="">Choose your name…</option>{% for p in roster %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+      <button class="btn btn-primary">That's me</button>
+    </form>
+  </div>
+  {% endif %}
+  <div class="card p-5">
+    <h2 class="text-base font-bold">New player? Join this division</h2>
+    <form method="post" action="{% url 'join' code %}" class="mt-3 grid gap-3 sm:grid-cols-2">{% csrf_token %}
+      <div><label class="label" for="j-name">Name</label><input class="input" id="j-name" name="name" autocomplete="name" required></div>
+      <div><label class="label" for="j-gender">Gender</label>
+        <select class="input" id="j-gender" name="gender" {% if div.type == "MIXED" %}required{% endif %}><option value="">Choose…</option><option value="M">Male</option><option value="F">Female</option>{% if div.type != "MIXED" %}<option value="X">Prefer not to say</option>{% endif %}</select>
+        </div>
+      <div><label class="label" for="j-email">Email (optional)</label><input class="input" id="j-email" name="email" type="email" autocomplete="email"></div>
+      <div><label class="label" for="j-phone">Phone (optional)</label><input class="input" id="j-phone" name="phone" type="tel" autocomplete="tel"></div>
+      <button class="btn btn-primary btn-lg sm:col-span-2">Join {{ div.full_name }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

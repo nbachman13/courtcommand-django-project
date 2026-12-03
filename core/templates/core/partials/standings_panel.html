@@ -1,0 +1,29 @@
+{# Standings with division picker and Season / This Week toggle (GET params, so links are shareable). #}
+<div class="space-y-4">
+  <form method="get" class="flex flex-wrap items-end gap-2">
+    {% for k, v in request.GET.items %}{% if k != "division" and k != "view" and k != "week" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    {% if not st_locked %}
+    <div class="min-w-[14rem] flex-1"><label for="st-div" class="mb-1 block text-xs font-semibold muted">Division</label>
+      <select id="st-div" name="division" class="input" onchange="this.form.submit()">{% for d in ev.divisions %}<option value="{{ d.id }}" {% if st_division and d.id == st_division.id %}selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if st_league %}
+    <div class="seg" role="radiogroup" aria-label="Standings period">
+      <label class="seg-item cursor-pointer {% if st_view == 'season' %}seg-on{% endif %}"><input type="radio" class="sr-only" name="view" value="season" {% if st_view == 'season' %}checked{% endif %} onchange="this.form.submit()">Season</label>
+      <label class="seg-item cursor-pointer {% if st_view == 'week' %}seg-on{% endif %}"><input type="radio" class="sr-only" name="view" value="week" {% if st_view == 'week' %}checked{% endif %} onchange="this.form.submit()">This Week</label>
+    </div>
+    {% if st_view == "week" %}<label for="st-week" class="sr-only">Week</label><select id="st-week" name="week" class="input w-32" onchange="this.form.submit()">{% for s in ev.sessions %}<option value="{{ s.number }}" {% if s.number == st_week %}selected{% endif %}>Week {{ s.number }}</option>{% endfor %}</select>{% endif %}
+    {% endif %}
+    <noscript><button class="btn btn-outline">Show</button></noscript>
+  </form>
+  {% if st_bracket %}
+  <div class="space-y-3">
+    <h3 class="text-[22px] font-semibold tracking-tighter">Playoffs</h3>
+    {% include "core/partials/bracket.html" with bracket=st_bracket %}
+  </div>
+  <h3 class="pt-2 text-[22px] font-semibold tracking-tighter">Regular season</h3>
+  {% endif %}
+  {% include "core/partials/standings_table.html" %}
+
+  {% include "core/partials/how_rankings.html" %}
+  {% if show_stats|default:True %}{% include "core/partials/fun_stats.html" with stats=st_stats %}{% endif %}
+</div>

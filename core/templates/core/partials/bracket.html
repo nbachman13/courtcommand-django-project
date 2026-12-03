@@ -1,0 +1,41 @@
+{% load cc %}{# expects: bracket (from core.playoffs.bracket_view) #}
+<section aria-label="Playoff bracket" class="space-y-4">
+  {% if bracket.champion %}
+  <div class="cc-pop rounded-3xl bg-slate-900 p-6 text-center text-white dark:bg-slate-800">
+    <p class="text-[13px] font-semibold uppercase tracking-wide text-slate-400">Champion</p>
+    <p class="mt-1 text-[28px] font-semibold tracking-tighter">🏆 {{ bracket.champion }}</p>
+  </div>
+  {% endif %}
+  <div class="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+    <div class="flex gap-4" style="min-width: min-content;">
+      {% for rnd in bracket.rounds %}
+      <div class="flex w-[15rem] shrink-0 flex-col sm:w-[16.5rem]">
+        <h4 class="mb-3 px-1 text-[13px] font-semibold uppercase tracking-wide muted">{{ rnd.name }}</h4>
+        <div class="flex flex-1 flex-col justify-around gap-3">
+          {% for g in rnd.games %}
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900 {% if g.bye %}opacity-60{% endif %}">
+            {% with a=g.a b=g.b %}
+            <div class="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+              <span class="w-5 text-right text-[12px] tabular-nums muted">{{ a.seed|default:"" }}</span>
+              <span class="min-w-0 flex-1 truncate text-[15px] {% if a.won %}font-semibold{% elif b.won %}text-slate-400 dark:text-slate-500{% endif %} {% if not a.seed %}italic muted{% endif %}">{% if g.bye and not a.seed %}Bye{% else %}{{ a.name }}{% endif %}</span>
+              {% if a.score is not None %}<span class="text-[15px] tabular-nums {% if a.won %}font-semibold{% else %}muted{% endif %}">{{ a.score }}</span>{% endif %}
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2.5">
+              <span class="w-5 text-right text-[12px] tabular-nums muted">{{ b.seed|default:"" }}</span>
+              <span class="min-w-0 flex-1 truncate text-[15px] {% if b.won %}font-semibold{% elif a.won %}text-slate-400 dark:text-slate-500{% endif %} {% if not b.seed %}italic muted{% endif %}">{% if g.bye and not b.seed %}Bye{% else %}{{ b.name }}{% endif %}</span>
+              {% if b.score is not None %}<span class="text-[15px] tabular-nums {% if b.won %}font-semibold{% else %}muted{% endif %}">{{ b.score }}</span>{% endif %}
+            </div>
+            {% if g.match and not g.match.is_final %}
+            <div class="border-t border-slate-200 px-3 py-1.5 text-[12px] muted dark:border-slate-800">
+              {% if g.match.status == "IN_PROGRESS" %}<span class="font-semibold text-[#ff3b30]">Live</span> · {% endif %}Court {{ g.match.court_number|default:"TBD" }} · {{ g.match.time }}
+            </div>
+            {% endif %}
+            {% endwith %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>

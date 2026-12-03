@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="mx-auto max-w-sm px-5 py-16 sm:py-24">
+  <h1 class="cc-pop text-center text-[32px] font-semibold leading-tight tracking-tighter">{% if mode == "register" %}Create your account.{% else %}Sign in to CourtCommand.{% endif %}</h1>
+  {% if mode == "register" %}<p class="cc-pop mt-2 text-center text-[15px] muted">Co-admins: use your invite email.</p>{% endif %}
+  <form method="post" class="cc-pop mt-8 flex flex-col gap-3">{% csrf_token %}
+    <input type="hidden" name="mode" value="{{ mode }}">
+    {% if mode == "register" %}
+    <div><label class="sr-only" for="name">Your name</label><input class="input h-12" id="name" name="name" value="{{ name|default:'' }}" placeholder="Your name" autocomplete="name" required></div>
+    {% endif %}
+    <div><label class="sr-only" for="email">Email</label><input class="input h-12" id="email" name="email" type="email" value="{{ email|default:'' }}" placeholder="Email" autocomplete="email" required></div>
+    <div><label class="sr-only" for="password">Password</label><input class="input h-12" id="password" name="password" type="password" placeholder="Password{% if mode == 'register' %} (8+ characters){% endif %}" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" required></div>
+    <button class="btn btn-primary btn-lg mt-2">{% if mode == "register" %}Create account{% else %}Sign in{% endif %}</button>
+  </form>
+  <p class="mt-6 text-center text-[15px]"><a class="link" href="?mode={% if mode == 'register' %}login{% else %}register{% endif %}">{% if mode == "register" %}Already have an account? Sign in ›{% else %}New here? Create an account ›{% endif %}</a></p>
+  {% if mode != "register" %}<p class="mt-8 text-center text-[13px] muted">Demo: admin@demo.com · password123</p>{% endif %}
+</div>
+{% endblock %}

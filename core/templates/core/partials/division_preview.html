@@ -1,0 +1,18 @@
+{% load cc %}{% with p=c.preview.summary %}
+<div id="preview-{{ c.d.id }}" class="space-y-3">
+  <div class="grid grid-cols-4 gap-2 text-center">
+    <div><div class="stat-num">{{ p.target_games }}</div><div class="stat-label">games</div></div>
+    <div><div class="stat-num">{% if p.games_min == p.games_max %}{{ p.games_min }}{% else %}{{ p.games_min }}–{{ p.games_max }}{% endif %}</div><div class="stat-label">per {{ c.unit }}</div></div>
+    <div><div class="stat-num">{{ p.rounds }}</div><div class="stat-label">rounds</div></div>
+    <div><div class="stat-num {% if not p.fits %}text-[#c93400] dark:text-[#ff9f0a]{% endif %}">{{ p.finish_minutes|fmt_time }}</div><div class="stat-label">{% if p.fits %}finish{% else %}finish · runs late{% endif %}</div></div>
+  </div>
+  {% if c.tradeoff or c.preview.warnings %}
+  <div class="callout-warn">{% icon "alert" "mt-0.5 h-4 w-4" %}
+    <div class="space-y-1">
+      {% if c.tradeoff %}<p class="font-medium">{{ c.tradeoff }}</p>{% endif %}
+      {% for w in c.preview.warnings %}<p>{{ w }}</p>{% endfor %}
+      {% if c.preview.suggestions %}<p class="opacity-80">Try: {{ c.preview.suggestions|join:" " }}</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>{% endwith %}

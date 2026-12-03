@@ -1,0 +1,36 @@
+{% load cc %}
+<div class="space-y-4" x-data="{editing: null}" @edit-match.window="editing = $event.detail.id; $nextTick(() => document.getElementById('edit-' + editing)?.showModal())">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    {% include "core/tabs/week_filter.html" %}
+    <p class="text-xs muted"><span class="md:hidden">Tap a game to edit.</span><span class="hidden md:inline">Drag to move or swap. Tap to edit.</span></p>
+  </div>
+  <div class="hidden md:block">{% include "core/partials/legend.html" with divisions=ev.divisions %}</div>
+  {% if conflicts %}<div class="flex gap-2 rounded-2xl bg-[#fff0ef] p-4 text-sm text-[#c41e14] dark:bg-[#3a1512] dark:text-[#ff8a80]" role="alert">{% icon "alert" "mt-0.5 h-4 w-4" %} {{ conflicts|length }} conflict{{ conflicts|length|pluralize }} this week (a court or player double-booked). Outlined in red.</div>{% endif %}
+  {% if not ev.matches %}
+    {% include "core/partials/empty.html" with icon_name="calendar" title="No schedule yet" body="Add teams or players in the Players tab, then generate a schedule from the Divisions tab." %}
+  {% else %}
+    {% include "core/partials/court_board.html" with editable=True %}
+  {% endif %}
+
+  {% for row in board.rows %}{% for cell in row.cells %}{% for m in cell.matches %}{% with d=board.divisions|get:m.division_id %}
+  <dialog id="edit-{{ m.id }}" class="w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-6 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
+    <h2 class="text-lg font-bold">Edit match</h2>
+    <p class="mt-1 text-sm muted">{{ d.full_name }} · Round {{ m.round }}{% if m.status == "FINAL" %} · Completed results keep their score; you can still move them.{% endif %}</p>
+    <form method="post" action="{% url 'match_edit' m.id %}" class="mt-4 grid gap-4 sm:grid-cols-2">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {% if d.team_mode %}
+        <div><label class="label" for="ta-{{ m.id }}">Team A</label><select class="input" id="ta-{{ m.id }}" name="team_a">{% for t in d.teams %}<option value="{{ t.id }}" {% if t.id == m.team_a_id %}selected{% endif %}>{{ t.name }}{% if not t.active %} (withdrawn){% endif %}</option>{% endfor %}</select></div>
+        <div><label class="label" for="tb-{{ m.id }}">Team B</label><select class="input" id="tb-{{ m.id }}" name="team_b">{% for t in d.teams %}<option value="{{ t.id }}" {% if t.id == m.team_b_id %}selected{% endif %}>{{ t.name }}{% if not t.active %} (withdrawn){% endif %}</option>{% endfor %}</select></div>
+      {% else %}<p class="text-sm sm:col-span-2">{{ m.label_a }} <span class="muted">vs</span> {{ m.label_b }}</p>{% endif %}
+      <div><label class="label" for="c-{{ m.id }}">Court</label><select class="input" id="c-{{ m.id }}" name="court"><option value="">Unassigned</option>{% for c in ev.courts %}<option value="{{ c.id }}" {% if c.id|stringformat:"s" == m.court_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div><label class="label" for="t-{{ m.id }}">Time</label><select class="input" id="t-{{ m.id }}" name="start">{% for t in time_options %}<option value="{{ t }}" {% if t == m.start_minutes %}selected{% endif %}>{{ t|fmt_time }}</option>{% endfor %}</select></div>
+      {% if ev.sessions|length > 1 %}<div><label class="label" for="w-{{ m.id }}">Week</label><select class="input" id="w-{{ m.id }}" name="session">{% for s in ev.sessions %}<option value="{{ s.id }}" {% if s.id|stringformat:"s" == m.session_id %}selected{% endif %}>Week {{ s.number }}</option>{% endfor %}</select></div>{% endif %}
+      <div><label class="label" for="s-{{ m.id }}">Status</label><select class="input" id="s-{{ m.id }}" name="status"><option value="SCHEDULED" {% if m.status == "SCHEDULED" %}selected{% endif %}>Upcoming</option><option value="IN_PROGRESS" {% if m.status == "IN_PROGRESS" %}selected{% endif %}>Live</option>{% if m.score_a is not None %}<option value="FINAL" {% if m.status == "FINAL" %}selected{% endif %}>Final</option>{% endif %}</select></div>
+      <div class="flex justify-end gap-2 sm:col-span-2"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Cancel</button><button class="btn btn-primary">Save</button></div>
+    </form>
+    {% if m.status != "FINAL" %}
+    <form method="post" action="{% url 'match_delete' m.id %}" class="mt-2" data-confirm="Delete this match?|It will be removed from the schedule. Regenerating later may add a replacement game.|Delete match|danger">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="btn btn-ghost btn-sm text-red-600">{% icon "trash" %} Delete match</button></form>
+    {% endif %}
+  </dialog>
+  {% endwith %}{% endfor %}{% endfor %}{% endfor %}
+</div>

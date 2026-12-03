@@ -1,0 +1,8 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="mx-auto max-w-sm px-5 py-24 text-center">
+  <h1 class="text-[28px] font-semibold tracking-tighter">You're offline.</h1>
+  <p class="mt-2 text-[17px] muted">Pages you've opened before still work. Reconnect to see live scores.</p>
+  <button type="button" class="btn btn-primary mt-8" onclick="location.reload()">Try again</button>
+</div>
+{% endblock %}

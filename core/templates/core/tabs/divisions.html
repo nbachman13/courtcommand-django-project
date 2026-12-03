@@ -1,0 +1,145 @@
+{% load cc %}
+<div class="mx-auto max-w-4xl space-y-12">
+
+  {# ---- Event settings: a grouped list, like iPhone Settings ---- #}
+  <form method="post" action="{% url 'event_settings' e.id %}" x-data="{dirty: false}" @input="dirty = true" @change="dirty = true">{% csrf_token %}
+    <div class="mb-3 flex items-end justify-between gap-3">
+      <div><h2 class="text-[22px] font-semibold tracking-tighter">Event settings</h2></div>
+      <button class="btn btn-primary btn-sm" :disabled="!dirty">Save</button>
+    </div>
+    <div class="grid gap-5 md:grid-cols-2">
+      <div>
+        <p class="group-title">Courts &amp; time</p>
+        <div class="group-list">
+          <label class="row" for="es-courts"><span class="row-label">Courts</span><input class="input-inline" id="es-courts" name="court_count" type="number" min="1" max="64" value="{{ e.court_count }}"></label>
+          <label class="row" for="es-start"><span class="row-label">Starts</span><input class="input-inline w-32" id="es-start" name="start_time" type="time" value="{{ e.start_time }}"></label>
+          <label class="row" for="es-end"><span class="row-label">Ends</span><input class="input-inline w-32" id="es-end" name="end_time" type="time" value="{{ e.end_time }}"></label>
+          <label class="row" for="es-gm"><span class="row-label">Game length <span class="muted">(min)</span></span><input class="input-inline" id="es-gm" name="game_minutes" type="number" min="5" value="{{ e.game_minutes }}"></label>
+          <label class="row" for="es-buf"><span class="row-label">Break between games <span class="muted">(min)</span></span><input class="input-inline" id="es-buf" name="buffer_minutes" type="number" min="0" value="{{ e.buffer_minutes }}"></label>
+          {% if e.is_league %}<label class="row" for="es-weeks"><span class="row-label">Weeks</span><input class="input-inline" id="es-weeks" name="weeks" type="number" min="1" value="{{ e.weeks }}"></label>{% endif %}
+        </div>
+      </div>
+      <div>
+        <p class="group-title">Scoring &amp; visibility</p>
+        <div class="group-list">
+          <label class="row" for="es-ptw"><span class="row-label">Games to</span>
+            <select class="input-inline w-20 cursor-pointer" id="es-ptw" name="points_to_win"><option value="11" {% if e.points_to_win == 11 %}selected{% endif %}>11</option><option value="15" {% if e.points_to_win == 15 %}selected{% endif %}>15</option><option value="21" {% if e.points_to_win == 21 %}selected{% endif %}>21</option></select></label>
+          <label class="row cursor-pointer"><span class="row-label">Win by 2</span><span class="toggle"><input type="checkbox" name="win_by_2" class="peer sr-only" {% if e.win_by_2 %}checked{% endif %}><span class="toggle-track"></span></span></label>
+          <label class="row cursor-pointer"><span class="row-label">Players enter scores</span><span class="toggle"><input type="checkbox" name="players_can_score" class="peer sr-only" {% if e.players_can_score %}checked{% endif %}><span class="toggle-track"></span></span></label>
+          <label class="row cursor-pointer"><span class="row-label">Published</span><span class="toggle"><input type="checkbox" name="published" class="peer sr-only" {% if e.published %}checked{% endif %}><span class="toggle-track"></span></span></label>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {# ---- Levels and their divisions ---- #}
+  {% for level, divs in ev.levels %}
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2" x-data="{adding: false}">
+      <form method="post" action="{% url 'level_rename' level.id %}" class="min-w-0 flex-1">{% csrf_token %}
+        <label for="lvl-{{ level.id }}" class="sr-only">Level name</label>
+        <input id="lvl-{{ level.id }}" name="name" value="{{ level.name }}" onchange="this.form.submit()"
+               class="w-full rounded-lg bg-transparent px-1 text-[28px] font-semibold tracking-tighter focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:bg-slate-900">
+      </form>
+      <button type="button" class="link text-[15px]" x-show="!adding" @click="adding = true">Add division</button>
+      <form method="post" action="{% url 'division_add' level.id %}" x-show="adding" x-cloak class="flex items-center gap-2">{% csrf_token %}
+        <label for="dt-{{ level.id }}" class="sr-only">Division type</label>
+        <select id="dt-{{ level.id }}" name="type" class="input h-9 w-36">{% for k, v in types %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <button class="btn btn-primary btn-sm">Add</button>
+        <button type="button" class="link text-sm" @click="adding = false">Cancel</button>
+      </form>
+    </div>
+
+    {% if not divs %}<p class="rounded-3xl bg-slate-50 p-8 text-center text-[15px] muted dark:bg-slate-900">No divisions in {{ level.name }} yet.</p>{% endif %}
+
+    <div class="grid gap-5 lg:grid-cols-2">
+      {% for c in division_cards %}{% if c.d.level_id == level.id|stringformat:"s" %}{% with d=c.d s=c.s %}
+      <form id="div-{{ d.id }}" method="post" action="{% url 'division_save' d.id %}" class="card scroll-mt-20 space-y-5 p-6"
+            x-data="{more: false, mode: '{{ s.schedule_mode }}'}"
+            hx-post="{% url 'division_preview' d.id %}" hx-trigger="input changed delay:350ms, change" hx-target="#preview-{{ d.id }}" hx-swap="outerHTML">{% csrf_token %}
+
+        <div class="flex items-start gap-3">
+          <span class="mt-2.5 h-3 w-3 shrink-0 rounded-full {{ c.color.dot }}" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <label for="dn-{{ d.id }}" class="sr-only">Division name</label>
+            <input id="dn-{{ d.id }}" name="name" value="{{ d.name }}" class="w-full rounded-lg bg-transparent px-1 text-[21px] font-semibold tracking-tighter focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:bg-slate-800">
+            <p class="px-1 text-[13px] muted">{% if d.name != d.type_label %}{{ d.type_label }} · {% endif %}{% if s.format == "SINGLES" %}Singles · {% endif %}{{ c.participants }} {{ c.unit }}s · {{ c.n_matches }} games{% if c.played %} · {{ c.played }} played{% endif %}{% if d.code %} · <span class="font-mono">{{ d.code.code }}</span>{% endif %}</p>
+          </div>
+        </div>
+
+        {% include "core/partials/division_preview.html" %}
+
+        {% if c.unscheduled or c.orphaned %}
+        <div class="callout-warn">{% icon "alert" "mt-0.5 h-4 w-4" %}<p>{% if c.unscheduled %}{{ c.unscheduled }} {{ c.unit }}{{ c.unscheduled|pluralize }} {{ c.unscheduled|pluralize:"has,have" }} no games yet. {% endif %}{% if c.orphaned %}{{ c.orphaned }} upcoming games include withdrawn {{ c.unit }}s. {% endif %}Regenerate to rebalance — played games stay as they are.</p></div>
+        {% endif %}
+
+        <div class="space-y-4">
+          {% if d.type != "SCRAMBLE" %}
+          <div class="seg w-full" role="radiogroup" aria-label="Schedule mode">
+            <label class="seg-item flex-1 cursor-pointer justify-center" :class="mode === 'ROUND_ROBIN' && 'seg-on'"><input type="radio" class="sr-only" name="schedule_mode" value="ROUND_ROBIN" x-model="mode">Play each {{ c.unit }}</label>
+            <label class="seg-item flex-1 cursor-pointer justify-center" :class="mode === 'TOTAL_GAMES' && 'seg-on'"><input type="radio" class="sr-only" name="schedule_mode" value="TOTAL_GAMES" x-model="mode">Games per {{ c.unit }}</label>
+          </div>
+          {% endif %}
+          <div class="group-list bg-white dark:bg-slate-800">
+            {% if d.type != "SCRAMBLE" %}
+            <label class="row" for="gve-{{ d.id }}" x-show="mode === 'ROUND_ROBIN'"><span class="row-label">Times each pair meets</span><input class="input-inline" id="gve-{{ d.id }}" name="games_vs_each" type="number" min="1" max="10" value="{{ s.games_vs_each }}"></label>
+            {% endif %}
+            <label class="row" for="gpt-{{ d.id }}" {% if d.type != "SCRAMBLE" %}x-show="mode === 'TOTAL_GAMES'" x-cloak{% endif %}><span class="row-label">Games per {{ c.unit }}{% if e.is_league %} <span class="muted">(season)</span>{% endif %}</span><input class="input-inline" id="gpt-{{ d.id }}" name="games_per_team" type="number" min="1" max="200" value="{{ s.games_per_team }}"></label>
+            <label class="row" for="max-{{ d.id }}"><span class="row-label">Max games</span><input class="input-inline" id="max-{{ d.id }}" name="max_games" type="number" min="0" placeholder="{{ c.preview.summary.calculated_games }}" value="{{ s.max_games|default_if_none:'' }}"></label>
+          </div>
+        </div>
+
+        <div>
+          <button type="button" class="link flex items-center gap-1 text-[15px]" @click="more = !more" :aria-expanded="more">
+            <span x-text="more ? 'Fewer options' : 'More options'">More options</span>
+            <svg class="h-3.5 w-3.5 transition-transform" :class="more && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div x-show="more" x-cloak x-transition.opacity class="mt-4 space-y-5">
+            <div class="group-list bg-white dark:bg-slate-800">
+              {% if d.type != "SCRAMBLE" %}
+              <label class="row" for="fmt-{{ d.id }}"><span class="row-label">Format</span>
+                <select class="input-inline w-32 cursor-pointer" id="fmt-{{ d.id }}" name="format"><option value="DOUBLES" {% if s.format == "DOUBLES" %}selected{% endif %}>Doubles</option><option value="SINGLES" {% if s.format == "SINGLES" %}selected{% endif %}>Singles</option></select></label>
+              {% endif %}
+              <label class="row" for="bs-{{ d.id }}"><span class="row-label">Starts</span><input class="input-inline w-32" id="bs-{{ d.id }}" name="start_time" type="time" value="{{ s.start_time|default:e.start_time }}"></label>
+              <label class="row" for="be-{{ d.id }}"><span class="row-label">Ends</span><input class="input-inline w-32" id="be-{{ d.id }}" name="end_time" type="time" value="{{ s.end_time|default:e.end_time }}"></label>
+              <label class="row" for="col-{{ d.id }}"><span class="row-label">Color</span>
+                <select class="input-inline w-32 cursor-pointer capitalize" id="col-{{ d.id }}" name="color">{% for col in colors %}<option value="{{ col }}" {% if col == s.color %}selected{% endif %}>{{ col }}</option>{% endfor %}{% if s.color not in colors %}<option value="{{ s.color }}" selected>{{ s.color }}</option>{% endif %}</select></label>
+            </div>
+            <fieldset>
+              <legend class="mb-2 text-[15px]">Courts</legend>
+              <div class="flex flex-wrap gap-2">{% for ct in ev.courts %}
+                <label class="cursor-pointer"><input type="checkbox" name="court_numbers" value="{{ ct.number }}" class="peer sr-only" {% if ct.number in s.court_numbers %}checked{% endif %}><span class="grid h-11 w-11 place-items-center rounded-full bg-white text-[15px] font-medium text-slate-600 transition peer-checked:bg-primary peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-primary/30 dark:bg-slate-800 dark:text-slate-300">{{ ct.number }}</span><span class="sr-only">Court {{ ct.number }}</span></label>
+              {% endfor %}</div>
+            </fieldset>
+            <button form="del-{{ d.id }}" class="link text-[15px] text-[#ff3b30]">Delete division…</button>
+          </div>
+          {# Courts must still be submitted when "More options" is closed; x-show only hides them. #}
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <button class="btn btn-outline btn-sm" name="then" value="save">Save</button>
+          <button class="btn btn-primary btn-sm" name="then" value="regenerate"
+                  data-confirm-button="{% if c.played %}Regenerate future games?{% else %}Build the schedule?{% endif %}|{% if c.played %}The {{ c.played }} games already played or live stay exactly as they are. Only upcoming games are rebuilt.{% else %}Every game in this division is built from the current roster and settings.{% endif %}|{% if c.played %}Regenerate{% else %}Build schedule{% endif %}">
+            {% if c.played %}Save &amp; regenerate{% elif c.n_matches %}Save &amp; rebuild{% else %}Build schedule{% endif %}</button>
+        </div>
+      </form>
+      <form id="del-{{ d.id }}" method="post" action="{% url 'division_delete' d.id %}" class="hidden" data-confirm="Delete {{ d.full_name }}?|All of its players, teams, games and scores will be permanently deleted.|Delete|danger">{% csrf_token %}</form>
+      {% endwith %}{% endif %}{% endfor %}
+    </div>
+
+    <form method="post" action="{% url 'level_delete' level.id %}" class="text-right" data-confirm="Delete {{ level.name }}?|Every division, player, game and score in this level will be permanently deleted.|Delete level|danger">{% csrf_token %}
+      <button class="text-[13px] muted hover:text-[#ff3b30]">Delete {{ level.name }} level…</button></form>
+  </section>
+  {% endfor %}
+
+  <form method="post" action="{% url 'level_add' e.id %}" class="flex max-w-md gap-2">{% csrf_token %}
+    <label for="new-level" class="sr-only">New level name</label>
+    <input id="new-level" name="name" class="input" placeholder="New level, e.g. 4.0+" required>
+    <button class="btn btn-outline">Add level</button>
+  </form>
+
+  {% if role == "OWNER" %}
+  <form method="post" action="{% url 'event_delete' e.id %}" class="border-t border-slate-200 pt-8 text-center dark:border-slate-800" data-confirm="Delete this event?|Every division, player, game, score and code will be permanently deleted. This can't be undone.|Delete event|danger">{% csrf_token %}
+    <button class="text-[15px] text-[#ff3b30] hover:underline">Delete event…</button></form>
+  {% endif %}
+</div>

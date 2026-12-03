@@ -1,0 +1,180 @@
+{% load static cc %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% if pwa_enabled %}
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CourtCommand">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  {% endif %}
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>{% block title %}CourtCommand — Pickleball tournaments & leagues{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Cg fill='none' stroke='white' stroke-width='2.2'%3E%3Crect x='7' y='8' width='18' height='16' rx='2.5'/%3E%3Cpath d='M16 8v16M7 16h18'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="{% static 'core/app.js' %}"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    // Apple-style design tokens. "slate" is remapped to Apple's neutral grays so every page picks them up.
+    tailwind.config = {
+      darkMode: "class",
+      theme: { extend: {
+        fontFamily: { sans: ["-apple-system", "BlinkMacSystemFont", "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", "system-ui", "sans-serif"] },
+        colors: {
+          primary: { DEFAULT: "#0071e3", hover: "#0077ed", dark: "#2997ff" },
+          slate: { 50: "#f5f5f7", 100: "#ededf0", 200: "#e3e3e8", 300: "#d2d2d7", 400: "#a1a1a6", 500: "#6e6e73", 600: "#515154", 700: "#3a3a3c", 800: "#2c2c2e", 900: "#1d1d1f", 950: "#000000" },
+        },
+        letterSpacing: { tightest: "-0.022em", tighter: "-0.015em" },
+      } },
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+    html { -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+    /* Feel like an app on phones: no grey tap flash, no double-tap zoom delay, no rubber-band behind the bars. */
+    * { -webkit-tap-highlight-color: transparent; }
+    a, button, label, input, select, textarea, [role=button] { touch-action: manipulation; }
+    body { overscroll-behavior-y: none; }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    .pt-safe { padding-top: env(safe-area-inset-top); }
+    /* Pages with a bottom tab bar leave room for it on phones. */
+    body.has-tabbar main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    @media (min-width: 768px) { body.has-tabbar main { padding-bottom: 0; } }
+    /* Installed app (standalone): the top bar sits under the status bar. */
+    @media (display-mode: standalone) { header.app-header { padding-top: env(safe-area-inset-top); } }
+    .dark .text-primary { color: #2997ff; }
+    .dark .border-primary { border-color: #2997ff; }
+    .dark .ring-primary { --tw-ring-color: #2997ff; }
+    :focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; border-radius: 6px; }
+    .dark :focus-visible { outline-color: #2997ff; }
+    /* Quiet, Apple-like motion: a short fade-up, nothing bouncy. */
+    @keyframes cc-pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .cc-pop { animation: cc-pop .45s cubic-bezier(.2,.8,.2,1) both; }
+    .cc-flame { display: inline-block; }
+    .cc-stagger > * { animation: cc-pop .45s cubic-bezier(.2,.8,.2,1) both; }
+    .cc-stagger > *:nth-child(2) { animation-delay: .04s } .cc-stagger > *:nth-child(3) { animation-delay: .08s }
+    .cc-stagger > *:nth-child(4) { animation-delay: .12s } .cc-stagger > *:nth-child(n+5) { animation-delay: .16s }
+    [data-polled] .cc-pop, [data-polled].cc-pop, [data-polled] .cc-stagger > * { animation: none; }  /* no re-animation on live refresh */
+    @media (prefers-reduced-motion: reduce) { .cc-pop, .cc-stagger > * { animation: none; } }
+    dialog::backdrop { background: rgb(0 0 0 / .35); backdrop-filter: blur(8px); }
+  </style>
+  <style type="text/tailwindcss">
+    @layer components {
+      .btn { @apply inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40; }
+      .btn-sm { @apply h-9 px-4 text-sm; }
+      .btn-lg { @apply h-12 px-7 text-[17px]; }
+      .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
+      .btn-outline { @apply bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700; }
+      .btn-ghost { @apply text-primary hover:bg-primary/5; }
+      .btn-danger { @apply bg-[#ff3b30] text-white hover:bg-[#e6352b]; }
+      .btn-icon { @apply h-11 w-11 px-0; }
+      .input { @apply flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-[17px] text-slate-900 transition placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-white sm:text-[15px]; }
+      .textarea { @apply flex min-h-28 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[17px] text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-white sm:text-[15px]; }
+      .label { @apply mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300; }
+      .help { @apply mt-1.5 text-[13px] text-slate-500 dark:text-slate-400; }
+      .card { @apply rounded-3xl bg-slate-50 dark:bg-slate-900; }
+      .muted { @apply text-slate-500 dark:text-slate-400; }
+      .eyebrow { @apply text-[13px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400; }
+      .headline { @apply text-[40px] font-semibold leading-[1.08] tracking-tightest text-slate-900 dark:text-white sm:text-[56px]; }
+      .title { @apply text-[28px] font-semibold leading-tight tracking-tighter text-slate-900 dark:text-white sm:text-[32px]; }
+      .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+      .badge-secondary { @apply bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+      .badge-warn { @apply bg-[#fff4e5] text-[#b25000] dark:bg-[#3a2a12] dark:text-[#ffb340]; }
+      .seg { @apply inline-flex h-10 rounded-full bg-slate-100 p-1 dark:bg-slate-800; }
+      .seg-item { @apply inline-flex items-center whitespace-nowrap rounded-full px-3 text-[13px] sm:px-4 sm:text-sm font-medium text-slate-600 transition dark:text-slate-300; }
+      .seg-on { @apply bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,.12)] dark:bg-slate-600 dark:text-white; }
+      .callout-warn { @apply flex gap-2 rounded-2xl bg-[#fff4e5] p-4 text-sm text-[#7a3a00] dark:bg-[#3a2a12] dark:text-[#ffcf8a]; }
+      .link { @apply text-primary hover:underline; }
+      /* iOS-style toggle: <label class="toggle"><input type="checkbox" class="peer sr-only"><span class="toggle-track"></span></label> */
+      .toggle { @apply relative inline-flex shrink-0 cursor-pointer items-center; }
+      .toggle-track { @apply relative block h-[31px] w-[51px] rounded-full bg-slate-200 transition-colors duration-200 after:absolute after:left-[2px] after:top-[2px] after:h-[27px] after:w-[27px] after:rounded-full after:bg-white after:shadow-[0_2px_4px_rgba(0,0,0,.2)] after:transition-transform after:duration-200 after:content-[''] peer-checked:bg-[#34c759] peer-checked:after:translate-x-5 peer-focus-visible:ring-4 peer-focus-visible:ring-primary/30 dark:bg-slate-700; }
+      /* Grouped list (like iPhone Settings) */
+      .group-list { @apply divide-y divide-slate-200 overflow-hidden rounded-2xl bg-slate-50 dark:divide-slate-800 dark:bg-slate-900; }
+      .row { @apply flex min-h-[52px] items-center justify-between gap-4 px-4 py-2 text-[15px]; }
+      .row-label { @apply text-slate-900 dark:text-white; }
+      .row-help { @apply block text-[13px] text-slate-500 dark:text-slate-400; }
+      .input-inline { @apply w-24 rounded-lg bg-transparent px-2 py-1.5 text-right text-[16px] sm:text-[15px] text-slate-600 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/30 dark:text-slate-300 dark:focus:bg-slate-800 dark:focus:text-white; }
+      .group-title { @apply mb-2 px-4 text-[13px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400; }
+      .stat-num { @apply text-[21px] sm:text-[28px] font-semibold leading-none tracking-tighter tabular-nums text-slate-900 dark:text-white; }
+      .stat-label { @apply mt-1 text-[12px] text-slate-500 dark:text-slate-400; }
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body data-pwa="{% if pwa_enabled %}on{% else %}off{% endif %}" class="{% block body_class %}{% endblock %} min-h-screen bg-white text-slate-900 dark:bg-black dark:text-slate-50" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="app-header sticky top-0 z-40 border-b border-black/5 bg-white/75 backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-black/70">
+    <div class="mx-auto flex h-12 max-w-6xl items-center justify-between gap-2 px-5">
+      <a href="{% url 'home' %}" class="flex items-center gap-2 text-[17px] font-semibold tracking-tighter" aria-label="CourtCommand home">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16M3 12h18"/></svg>
+        CourtCommand
+      </a>
+      <nav class="-mr-2 flex items-center text-[13px] sm:gap-1">
+        {% if user.is_authenticated %}
+          <a href="{% url 'dashboard' %}" class="hidden whitespace-nowrap rounded-full px-3 py-2 sm:inline-flex text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">My events</a>
+          <form method="post" action="{% url 'admin_logout' %}">{% csrf_token %}
+            <button class="whitespace-nowrap rounded-full px-3 py-2 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">Sign out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'admin_login' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">Sign in</a>
+        {% endif %}
+        <button type="button" onclick="ccToggleTheme()" class="grid h-11 w-11 place-items-center rounded-full text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" aria-label="Toggle dark mode">
+          <span class="dark:hidden">{% icon "moon" %}</span><span class="hidden dark:inline">{% icon "sun" %}</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <div id="cc-toasts" class="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto flex max-w-md flex-col gap-2 px-4" aria-live="polite">
+    {% for m in messages %}
+      <div x-data="{show: true}" x-init="setTimeout(() => show = false, {% if undo_action %}8000{% else %}4000{% endif %})" x-show="show" x-transition.opacity.duration.300ms
+           class="cc-pop pointer-events-auto flex items-center gap-3 rounded-2xl bg-white/90 px-4 py-3 text-[15px] shadow-[0_8px_30px_rgba(0,0,0,.12)] ring-1 ring-black/5 backdrop-blur-xl dark:bg-slate-800/90 dark:ring-white/10">
+        <span class="h-2 w-2 shrink-0 rounded-full {% if m.tags == 'error' %}bg-[#ff3b30]{% else %}bg-[#34c759]{% endif %}" aria-hidden="true"></span>
+        <span class="flex-1">{{ m }}</span>
+        {% if undo_action and forloop.last %}
+          <form method="post" action="{% url 'undo' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="font-medium text-primary hover:underline">Undo</button>
+          </form>
+        {% endif %}
+        <button type="button" @click="show = false" aria-label="Dismiss" class="text-slate-400 hover:text-slate-600">{% icon "x" %}</button>
+      </div>
+    {% endfor %}
+  </div>
+
+  <main>{% block content %}{% endblock %}</main>
+
+  {% block tabbar %}{% endblock %}
+
+  {% if pwa_enabled %}
+  {# One-time "install the app" hint (iPhone: Share › Add to Home Screen; Android: Install button). #}
+  <div id="cc-install" hidden class="fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl bg-white/95 p-4 shadow-[0_8px_30px_rgba(0,0,0,.15)] ring-1 ring-black/5 backdrop-blur-xl dark:bg-slate-800/95 dark:ring-white/10" style="bottom: calc({% if request.resolver_match.url_name in 'play watch event_admin' %}5.75rem{% else %}1rem{% endif %} + env(safe-area-inset-bottom))">
+    <div class="flex items-start gap-3">
+      <img src="{% static 'core/icons/icon-192.png' %}" alt="" class="h-11 w-11 rounded-xl">
+      <div class="min-w-0 flex-1">
+        <p class="text-[15px] font-semibold">Get the CourtCommand app</p>
+        <p class="mt-0.5 text-[13px] muted" data-install-ios hidden>Tap <svg class="inline h-4 w-4 -translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> then <strong>Add to Home Screen</strong>.</p>
+        <p class="mt-0.5 text-[13px] muted" data-install-android hidden>Open it from your home screen, full-screen.</p>
+      </div>
+      <button type="button" data-install-close class="text-slate-400 hover:text-slate-600" aria-label="Not now">{% icon "x" %}</button>
+    </div>
+    <button type="button" data-install-go hidden class="btn btn-primary btn-sm mt-3 w-full">Install</button>
+  </div>
+
+  <dialog id="cc-confirm" class="w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-6 text-center text-slate-900 shadow-2xl dark:bg-slate-800 dark:text-white">
+    <h2 data-title class="text-[19px] font-semibold tracking-tighter"></h2>
+    <p data-body class="mt-2 text-[15px] text-slate-500 dark:text-slate-300"></p>
+    <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+      <button type="button" onclick="this.closest('dialog').close()" class="btn btn-outline">Cancel</button>
+      <button type="button" data-ok></button>
+    </div>
+  </dialog>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,26 @@
+{% load cc %}{# Admin-only playoff controls under the standings of the selected division. #}
+{% if st_division %}
+<div class="mt-10 space-y-3">
+  <h3 class="text-[22px] font-semibold tracking-tighter">{% if st_bracket %}Manage playoffs{% else %}Playoffs{% endif %}</h3>
+  {% if st_division.type == "SCRAMBLE" %}
+    <p class="rounded-3xl bg-slate-50 p-6 text-[15px] muted dark:bg-slate-900">Not available for scramble divisions.</p>
+  {% elif st_bracket %}
+    <div class="group-list">
+      <div class="row"><span class="row-label">Teams in the bracket</span><span class="muted">{{ st_bracket.teams }}</span></div>
+    </div>
+    <form method="post" action="{% url 'playoffs_delete' st_division.id %}" class="text-right" data-confirm="Remove the playoffs?|All playoff games for {{ st_division.full_name }} will be deleted. Regular-season results aren't affected.|Remove playoffs|danger">{% csrf_token %}
+      <button class="text-[15px] text-[#ff3b30] hover:underline">Remove playoffs…</button></form>
+  {% else %}
+    <form method="post" action="{% url 'playoffs_create' st_division.id %}" class="space-y-4">{% csrf_token %}
+      <div class="group-list">
+        <label class="row" for="po-teams"><span class="row-label">Teams</span>
+          <select id="po-teams" name="teams" class="input-inline w-24 cursor-pointer">{% for n in playoff_sizes %}<option value="{{ n }}" {% if n == playoff_default_size %}selected{% endif %}>Top {{ n }}</option>{% endfor %}</select></label>
+        <label class="row" for="po-session"><span class="row-label">Day</span>
+          <select id="po-session" name="session" class="input-inline w-44 cursor-pointer">{% for s in ev.sessions %}<option value="{{ s.id }}" {% if forloop.last %}selected{% endif %}>{% if ev.sessions|length > 1 %}Week {{ s.number }} · {% endif %}{{ s.date|date:"M j" }}</option>{% endfor %}</select></label>
+        <label class="row" for="po-start"><span class="row-label">First game</span><input id="po-start" name="start" type="time" class="input-inline w-32" value="{{ st_division.settings.start_time|default:e.start_time }}"></label>
+      </div>
+      <div class="text-right"><button class="btn btn-primary">Create playoffs</button></div>
+    </form>
+  {% endif %}
+</div>
+{% endif %}

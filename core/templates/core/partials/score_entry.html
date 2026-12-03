@@ -1,0 +1,39 @@
+{% load cc %}{# 2 taps per game: tap the winner, then tap the losing score. #}{% loser_range e as loser_options %}
+<div class="card p-4" x-data="{winner: null, custom: false, editing: {% if m.score_a is None %}true{% else %}false{% endif %}}">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs muted">
+    <span class="font-semibold">{% if m.court_number %}Court {{ m.court_number }}{% else %}No court{% endif %} · {{ m.time }}{% if division_name %} · {{ division_name }}{% endif %}{% if m.is_playoff %} · <span class="text-primary">{{ m.stage_label }}</span>{% endif %}</span>
+    <span class="flex items-center gap-2">{% if here_count and m.status == "SCHEDULED" %}<span class="text-[12px] muted" title="Players checked in">{{ here_count }} here</span>{% endif %}{% include "core/partials/status_chip.html" with status=m.status %}</span>
+  </div>
+  {% if m.score_a is not None %}
+  <div x-show="!editing" class="flex items-center justify-between gap-3">
+    <div class="grid flex-1 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
+      <span class="truncate {% if m.a_won %}font-bold{% endif %}">{{ m.label_a }}</span><span class="text-lg font-semibold tabular-nums">{{ m.score_a }}</span>
+      <span class="truncate {% if m.b_won %}font-bold{% endif %}">{{ m.label_b }}</span><span class="text-lg font-semibold tabular-nums">{{ m.score_b }}</span>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" @click="editing = true">Edit</button>
+  </div>
+  {% endif %}
+  {% if not m.ready %}
+  <p class="rounded-2xl bg-white px-4 py-3 text-[15px] muted dark:bg-slate-800">{{ m.label_a }} vs {{ m.label_b }} — waiting on earlier playoff results.</p>
+  {% else %}
+  <div x-show="editing" {% if m.score_a is not None %}x-cloak{% endif %}>
+    <p class="mb-2 text-xs font-semibold muted" x-text="winner ? 'Tap the losing score' : 'Tap the winner'">Tap the winner</p>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" @click="winner = winner === 'A' ? null : 'A'" :aria-pressed="winner === 'A'" :class="winner === 'A' ? 'border-primary bg-primary/10' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'" class="min-h-14 rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold"><span class="line-clamp-2">{{ m.label_a }}</span><span x-show="winner === 'A'" x-cloak class="mt-0.5 block text-xs text-primary">Winner · {{ e.points_to_win }}</span></button>
+      <button type="button" @click="winner = winner === 'B' ? null : 'B'" :aria-pressed="winner === 'B'" :class="winner === 'B' ? 'border-primary bg-primary/10' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'" class="min-h-14 rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold"><span class="line-clamp-2">{{ m.label_b }}</span><span x-show="winner === 'B'" x-cloak class="mt-0.5 block text-xs text-primary">Winner · {{ e.points_to_win }}</span></button>
+    </div>
+    <form method="post" action="{% url 'score' m.id %}" x-show="winner && !custom" x-cloak x-transition class="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-7">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}"><input type="hidden" name="winner" :value="winner">
+      {% for n in loser_options %}<button name="loser" value="{{ n }}" class="h-11 rounded-lg border border-slate-200 bg-white text-base font-bold tabular-nums hover:bg-primary hover:text-white dark:border-slate-700 dark:bg-slate-950" aria-label="{{ e.points_to_win }} to {{ n }}">{{ n }}</button>{% endfor %}
+      {% if e.win_by_2 %}<button type="button" @click="custom = true" class="col-span-2 h-11 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">Close game…</button>{% endif %}
+    </form>
+    <form method="post" action="{% url 'score' m.id %}" x-show="custom || (!winner && {% if m.score_a is not None %}true{% else %}false{% endif %})" x-cloak class="mt-3 flex items-end gap-2">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label class="flex-1 text-xs font-semibold"><span class="mb-1 block truncate">{{ m.label_a }}</span><input name="score_a" inputmode="numeric" class="input" placeholder="{{ m.score_a|default:'12' }}" required></label>
+      <label class="flex-1 text-xs font-semibold"><span class="mb-1 block truncate">{{ m.label_b }}</span><input name="score_b" inputmode="numeric" class="input" placeholder="{{ m.score_b|default:'10' }}" required></label>
+      <button class="btn btn-primary">Save</button>
+    </form>
+    {% if m.score_a is not None %}<button type="button" class="mt-1 text-xs font-semibold text-primary" @click="editing = false; winner = null; custom = false">Cancel</button>{% endif %}
+  </div>
+  {% endif %}
+</div>

@@ -1,0 +1,11 @@
+{% load cc %}
+{% if ev.spectator_code %}
+<section class="mb-6">
+  <h3 class="mb-2 flex items-center gap-2 font-bold">{% icon "eye" %} Spectator code (read-only, whole event)</h3>
+  <ul>{% include "core/tabs/code_row.html" with label="Spectators" c=ev.spectator_code path="watch" bar="border-l-emerald-600" %}</ul>
+</section>
+{% endif %}
+<section>
+  <h3 class="mb-1 font-bold">Division join codes</h3>
+  <ul class="grid gap-2 lg:grid-cols-2">{% for d in ev.divisions %}{% if d.code %}{% include "core/tabs/code_row.html" with label=d.full_name c=d.code path="play" bar=d.color.bar %}{% endif %}{% endfor %}</ul>
+</section>

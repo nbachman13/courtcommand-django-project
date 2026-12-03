@@ -1,0 +1,49 @@
+{% extends "core/base.html" %}{% load cc %}
+{% block content %}
+<section class="px-5 pb-16 pt-16 text-center sm:pt-24">
+  <p class="eyebrow cc-pop">Waco Regional Tennis Center</p>
+  <h1 class="cc-pop mx-auto mt-3 max-w-3xl text-[44px] font-semibold leading-[1.05] tracking-tightest sm:text-[72px]">Pickleball.<br><span class="text-slate-400 dark:text-slate-500">Perfectly organized.</span></h1>
+  <p class="cc-pop mx-auto mt-5 max-w-xl text-[19px] text-slate-500 dark:text-slate-400 sm:text-[21px]">Schedules, scores and standings.</p>
+  <div class="cc-pop mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+    <a href="#join" class="btn btn-primary btn-lg">Join with a code</a>
+    <a href="#watch" class="link text-[17px]">Watch live ›</a>
+  </div>
+</section>
+
+<section class="bg-slate-50 px-5 py-16 dark:bg-slate-900/40">
+  <div class="mx-auto grid max-w-5xl gap-5 md:grid-cols-2 cc-stagger">
+    <div id="join" class="scroll-mt-20 rounded-3xl bg-white p-8 dark:bg-slate-900 sm:p-10">
+      <p class="eyebrow">Players</p>
+      <h2 class="title mt-2">Play.</h2>
+      <form method="post" action="{% url 'resolve_code' %}" class="mt-6 flex gap-2">{% csrf_token %}
+        <label for="join-code" class="sr-only">Join code</label>
+        <input id="join-code" name="code" class="input uppercase tracking-wide" placeholder="INT-MX-4K7Q" autocomplete="off" autocapitalize="characters" required>
+        <button class="btn btn-primary btn-icon shrink-0" aria-label="Join">{% icon "arrow-right" %}</button>
+      </form>
+    </div>
+    <div id="watch" class="scroll-mt-20 rounded-3xl bg-white p-8 dark:bg-slate-900 sm:p-10">
+      <p class="eyebrow">Spectators</p>
+      <h2 class="title mt-2">Watch.</h2>
+      <form method="post" action="{% url 'resolve_code' %}" class="mt-6 flex gap-2">{% csrf_token %}
+        <label for="watch-code" class="sr-only">Spectator code</label>
+        <input id="watch-code" name="code" class="input uppercase tracking-wide" placeholder="WATCH-7K2Q" autocomplete="off" autocapitalize="characters" required>
+        <button class="btn btn-primary btn-icon shrink-0" aria-label="Watch">{% icon "arrow-right" %}</button>
+      </form>
+    </div>
+    <div class="rounded-3xl bg-slate-900 p-8 text-white dark:bg-slate-800 sm:p-10 md:col-span-2 md:flex md:items-end md:justify-between md:gap-8">
+      <div>
+        <h2 class="text-[28px] font-semibold leading-tight tracking-tighter sm:text-[32px]">Run your event in five minutes.</h2>
+      </div>
+      <a href="{% url 'admin_login' %}" class="mt-6 inline-flex text-[17px] text-[#2997ff] hover:underline md:mt-0">Sign in ›</a>
+    </div>
+  </div>
+</section>
+
+<section class="px-5 py-16">
+  <div class="mx-auto grid max-w-5xl gap-6 text-center sm:grid-cols-3">
+    <h3 class="text-[19px] font-semibold tracking-tighter">Every limit is editable.</h3>
+    <h3 class="text-[19px] font-semibold tracking-tighter">Made for courtside.</h3>
+    <h3 class="text-[19px] font-semibold tracking-tighter">Rankings you can trust.</h3>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% load cc %}{# expects: board (courts, rows, divisions), editable (bool), highlight (list of player ids), conflict_ids (set) #}
+
+{# Phones: a simple list by time. Tablets and up: the courts × time grid. #}
+<div class="space-y-6 md:hidden">
+  {% for row in board.rows %}
+  <section>
+    <h3 class="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide muted">{{ row.start_minutes|fmt_time }}</h3>
+    <ul class="group-list">
+      {% for cell in row.cells %}{% for m in cell.matches %}{% with d=board.divisions|get:m.division_id %}
+      <li {% if editable %}x-data role="button" tabindex="0" @click="$dispatch('edit-match', {id: '{{ m.id }}'})" @keydown.enter="$dispatch('edit-match', {id: '{{ m.id }}'})"{% endif %}
+          class="flex items-center gap-3 px-4 py-3 {% if editable %}cursor-pointer active:bg-slate-100 dark:active:bg-slate-800{% endif %} {% if m.id in conflict_ids %}bg-[#fff0ef] dark:bg-[#3a1512]{% endif %} {% for p in highlight %}{% if p in m.players_a or p in m.players_b %}bg-primary/5{% endif %}{% endfor %}">
+        <div class="w-12 shrink-0 text-center"><div class="text-[11px] muted">Court</div><div class="text-[20px] font-semibold leading-none tracking-tighter">{{ m.court_number|default:"–" }}</div></div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 text-[12px] muted"><span class="h-1.5 w-1.5 shrink-0 rounded-full {{ d.color.dot }}"></span><span class="truncate">{{ d.full_name }}{% if m.is_playoff %} · {{ m.stage_label }}{% endif %}</span></div>
+          <div class="flex justify-between gap-2 text-[15px]"><span class="truncate {% if m.a_won %}font-semibold{% endif %}">{{ m.label_a }}</span>{% if m.score_a is not None %}<span class="font-semibold tabular-nums">{{ m.score_a }}</span>{% endif %}</div>
+          <div class="flex justify-between gap-2 text-[15px]"><span class="truncate {% if m.b_won %}font-semibold{% endif %}">{{ m.label_b }}</span>{% if m.score_b is not None %}<span class="font-semibold tabular-nums">{{ m.score_b }}</span>{% endif %}</div>
+        </div>
+        {% if m.status != "SCHEDULED" %}<span class="shrink-0">{% include "core/partials/status_chip.html" with status=m.status %}</span>{% endif %}
+        {% if editable %}<span class="shrink-0 text-slate-300 dark:text-slate-600">{% icon "chev-right" "h-4 w-4" %}</span>{% endif %}
+      </li>
+      {% endwith %}{% endfor %}{% endfor %}
+    </ul>
+  </section>
+  {% empty %}<p class="rounded-3xl bg-slate-50 p-8 text-center text-[15px] muted dark:bg-slate-900">No games this week.</p>
+  {% endfor %}
+</div>
+<div class="hidden md:block"><div class="overflow-x-auto rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-black">
+  <div class="grid" style="grid-template-columns: 4.5rem repeat({{ board.courts|length }}, minmax(9.5rem, 1fr));" role="table" aria-label="Court board">
+    <div class="sticky left-0 z-10 border-b border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900" role="columnheader"></div>
+    {% for c in board.courts %}<div class="border-b border-l border-slate-200 p-2 text-center text-[12px] font-medium muted dark:border-slate-800" role="columnheader">Court {{ c.number }}</div>{% endfor %}
+    {% for row in board.rows %}
+      <div class="contents" role="row">
+        <div class="sticky left-0 z-10 border-b border-slate-200 bg-white p-2 text-xs font-bold tabular-nums muted dark:border-slate-800 dark:bg-slate-900" role="rowheader">{{ row.start_minutes|fmt_time }}</div>
+        {% for cell in row.cells %}
+          <div role="cell" class="min-h-[5.5rem] border-b border-l border-slate-200 p-1.5 transition-colors dark:border-slate-800" {% if editable %}data-cell data-court="{{ cell.court_id }}" data-start="{{ cell.start_minutes }}"{% endif %}>
+            {% for m in cell.matches %}{% with d=board.divisions|get:m.division_id %}
+              <div {% if editable %}data-match="{{ m.id }}" {% if m.status != "FINAL" %}draggable="true"{% endif %} x-data @click="$dispatch('edit-match', {id: '{{ m.id }}'})" role="button" tabindex="0" @keydown.enter="$dispatch('edit-match', {id: '{{ m.id }}'})"{% endif %}
+                   class="mb-1 block w-full rounded-xl px-2.5 py-2 text-left text-xs {{ d.color.chip }} {% if editable and m.status != 'FINAL' %}cursor-grab active:cursor-grabbing{% endif %} {% for p in highlight %}{% if p in m.players_a or p in m.players_b %}ring-2 ring-primary ring-offset-1{% endif %}{% endfor %} {% if m.id in conflict_ids %}outline outline-2 outline-red-500{% endif %}"
+                   aria-label="{{ d.full_name }}: {{ m.label_a }} vs {{ m.label_b }}, Court {{ m.court_number }}, {{ m.time }}">
+                <div class="mb-0.5 flex items-center justify-between gap-1">
+                  <span class="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400"><span class="h-1.5 w-1.5 shrink-0 rounded-full {{ d.color.dot }}"></span><span class="truncate">{% if m.is_playoff %}{{ m.stage_label }} · {% endif %}{{ d.full_name }}</span></span>
+                  {% if m.status != "SCHEDULED" %}<span class="shrink-0">{% include "core/partials/status_chip.html" with status=m.status %}</span>{% endif %}
+                </div>
+                <div class="flex justify-between gap-1"><span class="truncate {% if m.a_won %}font-bold{% endif %}">{{ m.label_a }}</span>{% if m.score_a is not None %}<span class="font-bold tabular-nums">{{ m.score_a }}</span>{% endif %}</div>
+                <div class="flex justify-between gap-1"><span class="truncate {% if m.b_won %}font-bold{% endif %}">{{ m.label_b }}</span>{% if m.score_b is not None %}<span class="font-bold tabular-nums">{{ m.score_b }}</span>{% endif %}</div>
+              </div>
+            {% endwith %}{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+</div>

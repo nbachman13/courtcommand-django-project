@@ -1,0 +1,11 @@
+{% load cc %}<div class="space-y-5">
+  {% if conflicts %}<div class="callout-warn">{% icon "alert" "mt-0.5 h-4 w-4" %}<div><div class="font-semibold">{{ conflicts|length }} court overlap{{ conflicts|length|pluralize }} between divisions</div>Two divisions use the same court at the same time. Give them different courts or time blocks in the Divisions step — or keep it and fix it by hand later.</div></div>{% endif %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% for p in previews %}<div class="card p-5"><div class="mb-2 flex items-center gap-2 font-semibold"><span class="h-2.5 w-2.5 rounded-full {{ p.color.dot }}"></span>{{ p.title }}</div>{% include "core/partials/wizard_division_summary.html" %}</div>{% endfor %}
+  </div>
+  <div>
+    <h3 class="mb-2 font-bold">{% if data.format == "LEAGUE" %}Week 1 court board{% else %}Court board{% endif %} · {{ total }} games total</h3>
+    <div class="mb-3 flex flex-wrap gap-2">{% for p in previews %}<span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-semibold dark:border-slate-700"><span class="h-2.5 w-2.5 rounded-full {{ p.color.dot }}"></span>{{ p.title }}</span>{% endfor %}</div>
+    {% if board.rows %}{% include "core/partials/court_board.html" with editable=False %}{% else %}<p class="text-sm muted">Nothing to preview yet.</p>{% endif %}
+  </div>
+</div>

@@ -1,0 +1,12 @@
+{# Week + division filters for schedule/scores (GET form). #}
+<form method="get" class="grid grid-cols-2 gap-3 md:flex md:flex-wrap md:items-end">
+  <input type="hidden" name="tab" value="{{ tab }}">{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+  {% if ev.sessions|length > 1 %}
+  <div><label for="f-week" class="mb-1 block text-xs font-semibold muted">Week</label>
+    <select id="f-week" name="week" class="input w-full md:w-48" onchange="this.form.submit()">{% for s in ev.sessions %}<option value="{{ s.number }}" {% if s.number == week %}selected{% endif %}>Week {{ s.number }} · {{ s.date|date:"M j" }}</option>{% endfor %}</select></div>
+  {% endif %}
+  <div><label for="f-div" class="mb-1 block text-xs font-semibold muted">Division</label>
+    <select id="f-div" name="division" class="input w-full md:w-56" onchange="this.form.submit()"><option value="ALL">All divisions</option>{% for d in ev.divisions %}<option value="{{ d.id }}" {% if d.id == div_filter %}selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn btn-outline">Show</button></noscript>
+  {{ extra|default:"" }}
+</form>

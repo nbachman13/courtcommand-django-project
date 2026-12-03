@@ -1,0 +1,120 @@
+{% load cc %}
+{% if not pdiv %}{% include "core/partials/empty.html" with icon_name="users" title="No divisions yet" body="Add a division in the Divisions tab first." %}{% else %}
+<div class="space-y-4">
+  <form method="get" class="max-w-sm"><input type="hidden" name="tab" value="players">
+    <label for="players-div" class="mb-1 block text-xs font-semibold muted">Division</label>
+    <select id="players-div" name="division" class="input" onchange="this.form.submit()">{% for d in ev.divisions %}<option value="{{ d.id }}" {% if d.id == pdiv.id %}selected{% endif %}>{{ d.full_name }} ({{ d.players|length }})</option>{% endfor %}</select>
+    <noscript><button class="btn btn-outline mt-2">Show</button></noscript>
+  </form>
+  <div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
+    <div class="space-y-4">
+      {% if pdiv.team_mode %}
+      <div class="card p-5">
+        <h2 class="text-base font-bold">Teams · {{ pdiv.teams|length }}</h2>
+        <p class="text-sm muted">{% if pdiv.type == "MIXED" %}Mixed teams must be 1 man + 1 woman.{% else %}Pair players yourself or let us do it.{% endif %}</p>
+        {% if free_players %}
+        <div class="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+          <p class="text-sm font-semibold">{{ free_players|length }} unpaired: {% for p in free_players %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+          <div class="flex flex-wrap gap-2">
+            <form method="post" action="{% url 'autopair' pdiv.id %}">{% csrf_token %}<input type="hidden" name="method" value="BALANCED"><button class="btn btn-outline btn-sm">{% icon "scale" %} Auto-pair (balanced)</button></form>
+            <form method="post" action="{% url 'autopair' pdiv.id %}">{% csrf_token %}<input type="hidden" name="method" value="RANDOM"><button class="btn btn-outline btn-sm">{% icon "shuffle" %} Auto-pair (random)</button></form>
+          </div>
+          <form method="post" action="{% url 'team_add' pdiv.id %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+            <div class="min-w-[9rem] flex-1"><label class="label" for="pa">Player 1</label><select id="pa" name="a" class="input" required><option value="">Choose…</option>{% for p in free_players %}<option value="{{ p.id }}">{{ p.name }} ({{ p.gender }}, {{ p.skill }})</option>{% endfor %}</select></div>
+            <div class="min-w-[9rem] flex-1"><label class="label" for="pb">Player 2</label><select id="pb" name="b" class="input" required><option value="">Choose…</option>{% for p in free_players %}<option value="{{ p.id }}">{{ p.name }} ({{ p.gender }}, {{ p.skill }})</option>{% endfor %}</select></div>
+            <button class="btn btn-primary">Pair</button>
+          </form>
+        </div>
+        {% endif %}
+        <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+          {% for t in pdiv.teams %}
+          <li class="flex items-center justify-between gap-2 rounded-2xl bg-white p-3 dark:bg-slate-800 {% if not t.active %}opacity-60{% endif %}">
+            <div class="min-w-0"><div class="truncate font-semibold">{{ t.name }}</div><div class="truncate text-xs muted">{{ t.member_names|join:" & "|default:"No players yet" }}</div>{% if not t.active %}<span class="badge badge-warn mt-1">Withdrawn</span>{% endif %}</div>
+            {% if t.active %}
+            <form method="post" action="{% url 'team_withdraw' t.id %}" data-confirm="Withdraw {{ t.name }}?|{% if t.id in played_entities %}Their completed results stay in the standings. Regenerate future games to rebalance everyone else.{% else %}They haven't played yet, so the team and its games will be removed.{% endif %}|Withdraw team|danger">{% csrf_token %}<button class="btn btn-ghost btn-sm">Withdraw</button></form>
+            {% else %}
+            <form method="post" action="{% url 'team_reinstate' t.id %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Reinstate</button></form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if not pdiv.players %}
+        {% include "core/partials/empty.html" with icon_name="user-plus" title="No players yet" body="Paste a list on the right, or share this division's join code so players can add themselves." %}
+      {% else %}
+      <div class="card p-5">
+        <h2 class="text-base font-bold">Roster · {{ pdiv.players|length }}</h2>
+        <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+          {% for p in pdiv.players %}
+          <li class="flex flex-wrap items-center gap-2 py-2 {% if not p.active %}opacity-50{% endif %}">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200" aria-hidden="true">{{ p.initials }}</span>
+            <form method="post" action="{% url 'player_update' p.id %}" class="flex flex-1 flex-wrap items-center gap-2">{% csrf_token %}
+              <label for="pn-{{ p.id }}" class="sr-only">Name</label><input id="pn-{{ p.id }}" name="name" value="{{ p.name }}" class="input h-9 min-w-[9rem] flex-1" onchange="this.form.submit()">
+              <label for="pg-{{ p.id }}" class="sr-only">Gender for {{ p.name }}</label>
+              <select id="pg-{{ p.id }}" name="gender" class="input h-9 w-16" onchange="this.form.submit()"><option value="M" {% if p.gender == "M" %}selected{% endif %}>M</option><option value="F" {% if p.gender == "F" %}selected{% endif %}>F</option><option value="X" {% if p.gender == "X" %}selected{% endif %}>—</option></select>
+              <label for="ps-{{ p.id }}" class="sr-only">Skill for {{ p.name }}</label>
+              <input id="ps-{{ p.id }}" name="skill" type="number" step="0.1" min="1" max="8" value="{{ p.skill|stringformat:'.1f' }}" class="input h-9 w-20" onchange="this.form.submit()">
+              {% if p.is_sub %}<span class="badge border border-slate-300 dark:border-slate-700">Sub</span>{% endif %}
+              {% if not p.active %}<span class="badge badge-warn">Inactive</span><input type="hidden" name="active" value="1"><button class="btn btn-ghost btn-sm">Reactivate</button>{% endif %}
+            </form>
+            {% if p.active %}
+            <form method="post" action="{% url 'player_remove' p.id %}" data-confirm="Remove {{ p.name }}?|If they've played, they'll be marked inactive so their results stay in the standings. Regenerate future games afterwards.|Remove|danger">{% csrf_token %}<button class="btn btn-ghost btn-icon" aria-label="Remove {{ p.name }}">{% icon "trash" %}</button></form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="space-y-4">
+      <form method="post" action="{% url 'players_add' pdiv.id %}" class="card space-y-3 p-5">{% csrf_token %}
+        <h2 class="text-base font-bold">Add players</h2>
+        <label for="bulk" class="sr-only">Players to add</label>
+        <textarea id="bulk" name="text" class="textarea" placeholder="Maria Garcia, F, maria@email.com, 3.5&#10;James Patel, M" required></textarea>
+        <label class="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" name="is_sub" class="h-5 w-5 accent-[#0071e3]"> Add as subs</label>
+        <button class="btn btn-primary w-full">{% icon "user-plus" %} Add to {{ pdiv.full_name }}</button>
+      </form>
+
+      {% if e.is_league and asession %}
+      <div class="card space-y-4 p-5">
+        <div><h2 class="text-base font-bold">Weekly changes</h2></div>
+        <form method="get"><input type="hidden" name="tab" value="players"><input type="hidden" name="division" value="{{ pdiv.id }}">
+          <label for="aweek" class="mb-1 block text-xs font-semibold muted">Week</label>
+          <select id="aweek" name="aweek" class="input w-48" onchange="this.form.submit()">{% for s in ev.sessions %}<option value="{{ s.number }}" {% if s.number == aweek %}selected{% endif %}>Week {{ s.number }} · {{ s.date|date:"M j" }}</option>{% endfor %}</select></form>
+        <div>
+          <p class="mb-2 text-sm font-semibold">Out in week {{ aweek }}</p>
+          <ul class="space-y-1">
+            {% for eid, ename in abs_entities %}
+            <li><form method="post" action="{% url 'absence_toggle' asession.id %}" class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 hover:bg-slate-100 dark:hover:bg-slate-800">{% csrf_token %}
+              <input type="hidden" name="{% if pdiv.team_mode %}team{% else %}player{% endif %}" value="{{ eid }}">
+              <input type="hidden" name="absent" value="{% if eid in absent %}0{% else %}1{% endif %}">
+              <input type="hidden" name="next" value="{{ next_url }}">
+              <span class="text-sm">{{ ename }}</span>
+              <button class="btn btn-sm {% if eid in absent %}btn-danger{% else %}btn-outline{% endif %}" aria-pressed="{% if eid in absent %}true{% else %}false{% endif %}">{% if eid in absent %}Out{% else %}Playing{% endif %}</button>
+            </form></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% if pdiv.team_mode %}
+        <form method="post" x-data="{team: ''}" :action="team ? '/admin/teams/' + team + '/sub/' : ''" class="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">{% csrf_token %}
+          <input type="hidden" name="session" value="{{ asession.id }}">
+          <p class="flex items-center gap-1.5 text-sm font-semibold">{% icon "swap" %} Sub in for week {{ aweek }}</p>
+          <label for="sub-team" class="sr-only">Team</label>
+          <select id="sub-team" class="input" x-model="team" required><option value="">Team…</option>{% for t in pdiv.teams %}{% if t.active %}<option value="{{ t.id }}">{{ t.name }}</option>{% endif %}{% endfor %}</select>
+          <label for="sub-out" class="sr-only">Player sitting out</label>
+          <select id="sub-out" name="out_player" class="input" required><option value="">Who's out…</option>{% for t in pdiv.teams %}{% for pid in t.member_ids %}<option value="{{ pid }}" x-show="team === '{{ t.id }}'">{{ t.member_names|get:forloop.counter0 }}</option>{% endfor %}{% endfor %}</select>
+          <label for="sub-in" class="sr-only">Sub</label>
+          <select id="sub-in" name="in_player" class="input" required><option value="">Sub…</option>{% for p in subs %}<option value="{{ p.id }}">{{ p.name }}{% if p.is_sub %} (sub){% endif %}</option>{% endfor %}</select>
+          {% if not subs %}<p class="help">Add subs above first.</p>{% endif %}
+          <button class="btn btn-outline w-full">Swap in sub</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
