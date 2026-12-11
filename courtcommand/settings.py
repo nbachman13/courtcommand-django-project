@@ -13,18 +13,30 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load local settings from .env (not committed). Real environment variables win.
+load_dotenv(BASE_DIR / ".env")
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or 'django-insecure-zn$8=fij$!25y2!m1ob-*12#3*clcea5p+%39+tngjf@b9ubd('
+# Set SECRET_KEY in .env locally and in Render's Environment tab in production.
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    if os.environ.get("RENDER"):  # Render sets RENDER=true on every service
+        raise ImproperlyConfigured("SECRET_KEY environment variable is not set.")
+    SECRET_KEY = "django-insecure-dev-only-fallback-do-not-use-in-production"
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", "1") == "1"  # Render sets DEBUG=0
+# Only on when DEBUG is exactly "True" (set it in .env for local work).
+DEBUG = os.environ.get("DEBUG") == "True"
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", ".onrender.com"]
 CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]

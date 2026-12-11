@@ -17,9 +17,18 @@ python manage.py seed              # builds the demo league and prints every cod
 python manage.py runserver         # http://127.0.0.1:8000
 ```
 
+For local development, create a `.env` file next to `manage.py` (it is git-ignored):
+
+```
+SECRET_KEY=<any long random string>
+DEBUG=True
+```
+
+Generate a key with `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. Without `.env` the app still runs, using an insecure dev-only key with `DEBUG` off.
+
 Run the tests with `python manage.py test core` (59 tests).
 
-The pages load Tailwind, HTMX and Alpine.js from public CDNs, so the browser needs internet access the first time. For a real deployment, set `DJANGO_SECRET_KEY`, set `DEBUG = False`, and fill in `ALLOWED_HOSTS` in `courtcommand/settings.py`.
+The pages load Tailwind, HTMX and Alpine.js from public CDNs, so the browser needs internet access the first time. For a real deployment, set the `SECRET_KEY` environment variable, leave `DEBUG` unset, and fill in `ALLOWED_HOSTS` in `courtcommand/settings.py`.
 
 ### Demo logins (password `password123`)
 
@@ -68,7 +77,7 @@ CourtCommand is built for phones first. It's a **Progressive Web App (PWA)**: pe
 3. **Build Command:**
    `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py seed`
 4. **Start Command:** `gunicorn courtcommand.wsgi`
-5. **Environment variables:** set `DEBUG` = `0`, and set `DJANGO_SECRET_KEY` to any long random string (Render's **Generate** button works).
+5. **Environment variables:** set `SECRET_KEY` to any long random string (Render's **Generate** button works).
 
 The seed step prints the demo join codes in the build log. The free plan's SQLite database resets on every deploy or restart, so the demo league is recreated each time. The free plan also sleeps after about 15 minutes idle, so the first visit takes up to a minute.
 
